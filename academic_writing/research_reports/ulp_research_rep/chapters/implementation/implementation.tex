@@ -1,21 +1,209 @@
 \chapter{Experimental Design and Reproduction}\label{ch:method}
 
-\section{Data sources and original computational design}
-The principal inputs are the supplied eight-page research manuscript, its 42-page book-length draft, the seven-page preliminary report, the original \code{ulp.ipynb} notebook, four Plotly HTML exports, and the associated source-code archive. The preliminary report investigates $c=2^{-k}$, $k=1,\ldots,20$, and $c$ from two further families: odd integers and reciprocals of odd denominators. The manuscript and book draft extend these investigations to a systematic precision-dependent model.
+\section{Research design and computational strategy}
 
-The supplied validation code specifies three types of $c$, for each of binary64 and binary32: 1,001 odd integers from $1$ to $2,001$; 300 generated dyadic fractions; and 310 non-dyadic inputs consisting of ten named constants or fractions and 300 sampled real inputs. These categories total \textbf{1,611 increments per precision}. The stated random generator is \code{numpy.random.default_rng(42)}. The code samples 1,500--4,000 values of $x$ per relevant binade, computes $y=x^{10}$, stores $y$ once, and evaluates $(y+c)-y$. Results are grouped using the actual exponent of the computed $y$, with samples for which $y+c$ crosses a binade border handled separately.
+The computational methodology is organized around two complementary dimensions: the arithmetic structure of the increment $c$ and the experimental procedures used to investigate its effect on floating-point addition and subtraction.
+
+The first dimension consists of dividing the increments into families according to their numerical and binary properties. This classification makes it possible to investigate whether different structures of $c$ produce distinct rounding patterns, absorption thresholds, and error distributions. The classification follows the binary representation introduced in Section~2.4, which provides a common basis for relating the odd integer factor of an increment to its power-of-two scale.
+
+The second dimension consists of applying a common set of numerical experiments to the selected increment families. These experiments investigate the stored representation of each increment, the behavior of the computed result as the magnitude of the input changes, the regions in which the increment is absorbed or modified, and the errors introduced by floating-point rounding. Additional analyses examine tie-breaking behavior and compare the results obtained at different floating-point precisions.
+
+The numerical investigation considers the expression
+\begin{equation}\label{eq:experimental-expression}
+ f_c(x)=\operatorname{fl}\left(
+ \operatorname{fl}(g(x)+c)-g(x)
+ \right),
+\end{equation}
+where $g(x)=x^{10}$ in the principal experiments. The intermediate value $y=\operatorname{fl}(g(x))$ is computed and stored before the addition, so that the operation under investigation is explicitly
+\begin{equation}
+ f_c(x)=\operatorname{fl}\left(
+ \operatorname{fl}(y+c)-y
+ \right).
+\end{equation}
+This computational order is maintained throughout the experiments to ensure that the observed behavior corresponds to the intended sequence of floating-point operations.
+
+Each increment family is examined using the same general analytical framework. However, the selected values, sampling ranges, and precision settings may vary according to the properties being investigated. This approach allows comparisons between families without assuming that all increments exhibit the same rounding behavior.
 
 \section{Floating-point conventions}
-Arithmetic results are compared at the precision used for each experiment. The binary64 experiments use NumPy's \code{float64}, while binary32 experiments cast both $x$ and $c$ to \code{float32} before arithmetic to avoid unintentional promotion. Given a finite value $y$, the upward ULP in the numerical experiments is obtained from
+
+Arithmetic results are compared at the precision used for each experiment. The binary64 experiments use NumPy's \code{float64}, while binary32 experiments cast both $x$ and $c$ to \code{float32} before arithmetic to avoid unintentional promotion.
+
+Given a finite value $y$, the upward ULP in the numerical experiments is obtained from
 \begin{equation}\label{eq:nextafter}
  \ulp(y)=\code{nextafter}(y,+\infty)-y.
 \end{equation}
-For every sample the recorded quantities are the increment $c$, the actual $y$, the result $f$, its relative error $(f-c)/c$, and (where applicable) its ULP-scaled error $(f-c)/\ulp(y)$.
+This quantity represents the distance from $y$ to the next greater representable floating-point number. It is used as the local spacing reference when expressing rounding errors in ULP units.
 
-\section{Focused replication and figure generation}
-A smaller deterministic check was independently executed during report preparation: $x$ takes the 39 integers from $2$ through $40$, while $k$ takes the 20 integers from $1$ through $20$, with $c=2^{-k}$ and binary64 arithmetic. The 780 results are classified as preserved, absorbed, tied downward, or tied upward. The resulting counts match the supplied preliminary report and are given in Table~\ref{tab:powercount}.
+For every sample, the recorded quantities include the increment $c$, the computed value $y$, the result $f_c(x)$, and the corresponding errors. The relative error is defined as
+\begin{equation}
+ e_{\mathrm{rel}}=\frac{f_c(x)-c}{c},
+\end{equation}
+while the ULP-scaled error is given by
+\begin{equation}
+ e_{\mathrm{ULP}}=\frac{f_c(x)-c}{\ulp(y)}.
+\end{equation}
+Where relevant, the absolute error
+\begin{equation}
+ e_{\mathrm{abs}}=f_c(x)-c
+\end{equation}
+is also considered. These measures provide complementary descriptions of the numerical deviation: the absolute error quantifies its magnitude, the relative error measures it with respect to the intended increment, and the ULP-scaled error expresses it in terms of the local floating-point spacing.
 
-All included visualizations are generated by \code{scripts/generate\_figures.py}, which performs the arithmetic again with NumPy and saves static PNG plots with English axes and captions. The power-of-two map, continuous curves, odd-integer curves, and odd-reciprocal curves are counterparts of the four supplied interactive HTML exports. Additional plots recreate the ULP staircase, precision comparison, odd-integer error map, and the model's normalized rounding pattern described in the research manuscript. The original interactive HTML is not directly embedded in the PDF, since its interface labels and tooltips are in Portuguese and interactive JavaScript is not portable in a conventional LaTeX PDF.
+\section{Increment families and experimental parameters}
+
+The increments are divided into families according to their arithmetic structure. Their classification follows the representation introduced in Section~2.4. The purpose of this organization is to investigate how different odd factors, binary exponents, and initial representation properties influence the computed result.
+
+\subsection{Power-of-two increments}
+
+The power-of-two family is defined by
+\begin{equation}\label{eq:power-two-family}
+ \mathcal{C}_{2}
+ =
+ \left\{2^\nu:\nu\in\mathbb{Z}\right\}.
+\end{equation}
+This family serves as the baseline experiment because powers of two have exact finite binary representations whenever they lie within the representable range of the floating-point format.
+
+The initial deterministic replication considers $c=2^{-k}$, with $k=1,\ldots,20$. Additional power-of-two values are considered when investigating the behavior across different binary scales and floating-point precisions.
+
+\subsection{Odd integer increments}
+
+Odd integer increments are defined by
+\begin{equation}\label{eq:odd-integer-family}
+ \mathcal{C}_{\mathrm{odd}}
+ =
+ \left\{c\in\mathbb{N}:c>0,\ c\equiv1\pmod{2}\right\}.
+\end{equation}
+For these increments, the odd integer factor is greater than one, except for the value $c=1$. This family extends the baseline analysis by investigating how nontrivial integer factors influence the rounding pattern.
+
+The supplied validation code considers 1,001 odd integer increments from $1$ to $2,001$ for each floating-point precision.
+
+\subsection{Even integer increments}
+
+Even integer increments are positive integers divisible by two, excluding powers of two. The corresponding family is defined as
+\begin{equation}\label{eq:even-integer-family}
+ \mathcal{C}_{\mathrm{even}}
+ =
+ \left\{c\in\mathbb{N}:c>0,\ c\equiv0\pmod{2},\
+ c\neq2^\nu\text{ for all }\nu\in\mathbb{Z}\right\}.
+\end{equation}
+This restriction separates the family from the power-of-two baseline. Its purpose is to investigate integer increments with nontrivial odd factors at different binary scales.
+
+\subsection{Dyadic fractional increments}
+
+Dyadic fractional increments are positive non-integer numbers with finite binary representations. They can be expressed as
+\begin{equation}\label{eq:dyadic-family}
+ \mathcal{C}_{\mathrm{dyadic}}
+ =
+ \left\{m2^\nu:
+ m\in\mathbb{N}\text{ odd},\
+ \nu<0,\
+ m2^\nu<1\right\}.
+\end{equation}
+Examples include $3/8$, $5/8$, $3/16$, and $7/32$. Provided they lie within the representable range of the format, these values are exactly representable in binary. Their analysis therefore allows fractional increments to be investigated without an initial representation error.
+
+The supplied validation code includes 300 generated dyadic fractions for each precision.
+
+\subsection{Non-dyadic fractional increments}
+
+Non-dyadic fractional increments are positive non-integer values that do not admit a finite binary representation. Their family can be described as
+\begin{equation}\label{eq:non-dyadic-family}
+ \mathcal{C}_{\mathrm{non-dyadic}}
+ =
+ \left\{c\in\mathbb{R}:0<c<1,\
+ c\neq m2^\nu
+ \text{ for all odd }m\in\mathbb{N},\ \nu\in\mathbb{Z}\right\}.
+\end{equation}
+Examples include $1/3$, $1/5$, $2/3$, and $1/10$. Unlike dyadic fractions, these values must first be rounded to the target floating-point format. Their analysis therefore distinguishes the representation of the input increment from the rounding behavior of the subsequent arithmetic operations.
+
+The supplied validation code considers 310 non-dyadic inputs per precision, comprising ten named constants or fractions and 300 sampled real inputs.
+
+\subsection{Multiples of three}
+
+Multiples of three constitute an additional comparison family:
+\begin{equation}\label{eq:multiples-three-family}
+ \mathcal{C}_{3}
+ =
+ \left\{c\in\mathbb{R}:c=3n,\ n>0\right\}.
+\end{equation}
+This family is not disjoint from the preceding categories. Instead, it provides a controlled comparison of increments containing the same odd factor across different binary scales. For example,
+\begin{equation}
+ 3=3\cdot2^0,\qquad
+ 6=3\cdot2^1,\qquad
+ \frac{3}{8}=3\cdot2^{-3}.
+\end{equation}
+Comparing these values makes it possible to investigate the influence of binary scaling while keeping the odd factor fixed. The selected values of $n$ determine whether the increments belong to the integer or fractional ranges.
+
+\section{Experimental procedures}
+
+A common sequence of numerical procedures is applied to the increment families. Each procedure examines a different aspect of the computed result, allowing the rounding behavior to be characterized from several complementary perspectives.
+
+\subsection{Stored representation analysis}
+
+The first procedure examines how the selected increments are represented in the target floating-point format. For each value of $c$, the numerical representation is compared with the intended mathematical value.
+
+This distinction is particularly relevant for non-dyadic fractions, which generally cannot be represented exactly in binary floating-point arithmetic. Consequently, the value used by the addition may already differ from the original input. Separating this initial representation error from the subsequent arithmetic error is necessary to interpret the computed results correctly.
+
+\subsection{Rounding staircase analysis}
+
+The rounding staircase experiments investigate how the computed increment changes as the magnitude of $y$ increases while $c$ remains fixed.
+
+For a selected increment, the function
+\begin{equation}
+ f_c(y)=\operatorname{fl}\left(
+ \operatorname{fl}(y+c)-y
+ \right)
+\end{equation}
+is evaluated over a range of input values. The resulting values are plotted against $y$ to reveal the discrete transitions induced by floating-point rounding.
+
+The staircase representation makes it possible to identify intervals over which the computed increment remains constant, transitions between representable outcomes, and regions in which the increment is preserved, modified, or absorbed. Where appropriate, the local floating-point spacing is also considered to relate the observed transitions to the theoretical rounding grid.
+
+\subsection{Absorption map analysis}
+
+Absorption maps extend the staircase analysis by considering multiple values of $x$ and $c$ simultaneously. For each pair, the computation is performed using the prescribed operation order, and the resulting increment is classified according to its relationship with the intended value.
+
+The maps represent the classification over a two-dimensional parameter space, with $x$ and $c$ as the independent variables. The classification distinguishes complete absorption, exact preservation, and nonzero rounding deviations. Where relevant, tie cases are represented separately to distinguish the two possible directions of rounding.
+
+The resulting maps provide a global view of the regions in which each rounding behavior occurs. They also allow the boundaries between different states to be compared across increment families and floating-point precisions.
+
+\subsection{Rounding error analysis}
+
+The rounding error experiments quantify the difference between the computed increment and the intended value. The analysis uses absolute, relative, and ULP-scaled errors, as defined in Section~3.2.
+
+These measures are evaluated over the selected input ranges and are visualized as functions or parameter maps. The absolute error describes the numerical deviation, while the relative error highlights cases in which a small absolute deviation becomes significant compared with the intended increment. The ULP-scaled error relates the deviation to the local spacing of the floating-point format.
+
+Together, these representations help distinguish errors associated with the initial storage of $c$ from those arising during the addition and subtraction sequence. They also provide a basis for comparing increments of different magnitudes.
+
+\subsection{Tie-breaking analysis}
+
+The tie-breaking experiments focus on cases in which the exact result of the addition lies halfway between two adjacent representable floating-point numbers. Under round-to-nearest, ties-to-even, the selected result depends on the parity of the least significant bit of the candidate significand.
+
+The experiments identify these midpoint cases and compare the rounded result with the two neighboring representable values. This analysis is used to distinguish ties rounded downward from ties rounded upward and to investigate how the significand parity affects the observed rounding pattern.
+
+\subsection{Precision comparison}
+
+The same types of experiments are performed using binary32 and binary64 arithmetic. The comparison investigates how the available significand precision changes the local floating-point spacing and, consequently, the locations of absorption thresholds, staircase transitions, and rounding deviations.
+
+The results are compared using equivalent increment families and compatible input ranges. This makes it possible to identify which observed behaviors are associated with the structure of the increment and which are affected by the precision of the arithmetic.
+
+\section{Computational implementation and figure generation}
+
+The computational experiments are implemented in Python using NumPy for floating-point arithmetic and Matplotlib for static visualizations. The numerical operations explicitly preserve the selected precision, avoiding unintended conversions between binary32 and binary64.
+
+The experiments are organized into separate computational notebooks according to the increment families defined in Section~3.3. Each notebook follows the same general analytical sequence: stored representation, rounding staircases, absorption maps, rounding errors, and tie behavior. The precision comparison is performed where the corresponding experiment requires it.
+
+Reusable numerical and visualization routines are maintained separately from the notebooks. This separation allows the same computational procedures to be applied to different increment families while keeping the experimental parameters and analysis specific to each notebook. It also reduces duplicated code and supports consistent figure generation.
+
+The supplied research materials include four Plotly HTML exports, corresponding to the power-of-two map, continuous curves, odd-integer curves, and odd-reciprocal curves. These visualizations serve as references for the reproduction and extension of the original experiments. Additional figures investigate the ULP staircase, precision comparison, odd-integer error map, and normalized rounding patterns described in the research manuscript.
+
+The original interactive HTML files are not directly embedded in the PDF. Instead, the report uses static figures with English axes and captions, since the original interface labels and tooltips are in Portuguese and interactive JavaScript is not portable in a conventional LaTeX PDF.
 
 \section{Reproducibility and evidential status}
-The figures and the 780-case enumeration were regenerated locally. The 1,611-per-precision validation outcome, large-scale binade-border frequencies, and the original source tables are reported from the supplied study and were \emph{not} rerun at their full sample sizes in this document. This distinction is important because the relevant conditions concern rounding behavior at extremely sparse boundary points. Source scripts are included in the accompanying materials for checking those experiments and for adapting them to new data.
+
+The principal inputs to the reproduction process are the supplied eight-page research manuscript, its 42-page book-length draft, the seven-page preliminary report, the original \code{ulp.ipynb} notebook, four Plotly HTML exports, and the associated source-code archive.
+
+The preliminary report investigates $c=2^{-k}$, $k=1,\ldots,20$, together with odd integer increments and reciprocals of odd denominators. The manuscript and book draft extend these investigations to a systematic precision-dependent model.
+
+The supplied validation code specifies three types of $c$, for each of binary64 and binary32: 1,001 odd integers from $1$ to $2,001$; 300 generated dyadic fractions; and 310 non-dyadic inputs consisting of ten named constants or fractions and 300 sampled real inputs. These categories total \textbf{1,611 increments per precision}. The stated random generator is \code{numpy.random.default_rng(42)}. The code samples 1,500--4,000 values of $x$ per relevant binade, computes $y=x^{10}$, stores $y$ once, and evaluates $(y+c)-y$. Results are grouped using the actual exponent of the computed $y$, with samples for which $y+c$ crosses a binade border handled separately.
+
+A smaller deterministic check was independently executed during report preparation. In this experiment, $x$ takes the 39 integers from $2$ through $40$, while $k$ takes the 20 integers from $1$ through $20$, with $c=2^{-k}$ and binary64 arithmetic. The 780 results are classified as preserved, absorbed, tied downward, or tied upward. The resulting counts match the supplied preliminary report and are given in Table~\ref{tab:powercount}.
+
+The figures and the 780-case enumeration were regenerated locally. The 1,611-per-precision validation outcome, large-scale binade-border frequencies, and the original source tables are reported from the supplied study and were \emph{not} rerun at their full sample sizes in this document. This distinction is important because the relevant conditions concern rounding behavior at extremely sparse boundary points. Source scripts and computational notebooks are included in the accompanying materials to support the verification of the reproduced experiments and the extension of the analysis to additional increment families and parameter ranges.
