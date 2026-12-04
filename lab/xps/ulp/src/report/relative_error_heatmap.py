@@ -42,9 +42,10 @@ ps = _load_paper_style()
 # ==============================================================================
 
 def _step_coords_on_cell_edges(x_bounds: np.ndarray, edges: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Align staircase boundaries directly onto pcolormesh cell edges."""
-    x_step = np.append(x_bounds, x_bounds[-1])
-    return x_step, edges
+    """Build exact axis-aligned staircase vertices spanning [edges[i], edges[i+1]] at x = x_bounds[i]."""
+    x_poly = np.repeat(x_bounds, 2)
+    y_poly = np.repeat(edges, 2)[1:-1]
+    return x_poly, y_poly
 
 
 def plot_relative_error_heatmap(
@@ -157,11 +158,10 @@ def plot_relative_error_heatmap(
             )
         )
     else:
-        x1_step, y1_step = _step_coords_on_cell_edges(x1_vals, c_edges)
-        ax.step(
-            x1_step,
-            y1_step,
-            where="post",
+        x1_poly, y1_poly = _step_coords_on_cell_edges(x1_vals, c_edges)
+        ax.plot(
+            x1_poly,
+            y1_poly,
             color=ps.PALETTE["info"],
             linestyle="--",
             linewidth=1.35,
@@ -174,11 +174,10 @@ def plot_relative_error_heatmap(
             )
         )
 
-    x2_step, y2_step = _step_coords_on_cell_edges(x2_vals, c_edges)
-    ax.step(
-        x2_step,
-        y2_step,
-        where="post",
+    x2_poly, y2_poly = _step_coords_on_cell_edges(x2_vals, c_edges)
+    ax.plot(
+        x2_poly,
+        y2_poly,
         color=ps.PALETTE["primary"],
         linestyle="-",
         linewidth=1.65,
