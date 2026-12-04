@@ -296,7 +296,7 @@ unchanged.
 
 \begin{figure}[H]
 \centering
-    \includegraphics[width=.83\textwidth]{figs/fpsDensity.png}
+    \includegraphics[width=.83\textwidth]{figs/float_density/float_density_exact_0_2.png}
     \caption{Density of exact floating-point numbers represented in the IEEE 754 binary64 format.}
     \label{fig:fpsDensity}
 \end{figure}
@@ -1269,3 +1269,76 @@ interpreted as a universal exact classification
 for every value of $x$. Binade-boundary crossings,
 the regime $y<c$, and the finite sampling of the
 input variable can all affect the observed behavior.
+
+\section{Completeness and Structural Coverage of the Increment Taxonomy}
+\label{sec:taxonomy_completeness}
+
+Let $\mathbb{F}_{p} \subset \mathbb{Q}_{>0}$ denote the set of positive, finite, normalized binary floating-point numbers with significand precision $p \in \{24, 53\}$. Every stored increment $\hat{c} = \mathrm{fl}(c) \in \mathbb{F}_p$ admits a unique normalized canonical representation
+\begin{equation}
+    \hat{c} = M \cdot 2^{e}, \qquad 2^{p-1} \le M \le 2^{p} - 1, \qquad e = k - p + 1,
+    \label{eq:canonical_fp}
+\end{equation}
+where $k = \lfloor \log_2(\hat{c}) \rfloor$ is the leading binade exponent and $M \in \mathbb{Z}_{>0}$ is the integer significand. Factoring out the highest power of two dividing $M$, we write $M = 2^{\tau} m_{\mathrm{odd}}$ with $\tau = v_2(M) \in \{0, 1, \dots, p-1\}$ and $m_{\mathrm{odd}}$ odd. Consequently, the $2$-adic valuation of $\hat{c}$ satisfies
+\begin{equation}
+    \nu = v_2(\hat{c}) = e + \tau = k - (p - 1 - \tau).
+    \label{eq:valuation_decomposition}
+\end{equation}
+
+
+
+\begin{theorem}[Structural Completeness of the Transition Span $L$]
+\label{thm:structural_completeness}
+For any positive normalized floating-point increment $\hat{c} \in \mathbb{F}_p$ and any monotone base evaluation $y = \mathrm{fl}(g(x))$ operating outside subnormal underflow, the active rounding transition span $L = E_2 - E_1$ is governed exclusively by the effective significand bit-length $\ell = p - \tau \in \{1, 2, \dots, p\}$:
+\begin{equation}
+    L(\hat{c}) = (k + p + 1) - (\nu + p - 1) = k - \nu + 2 = \ell + 1 \in \{2, 3, \dots, p + 1\}.
+    \label{eq:span_completeness}
+\end{equation}
+In particular, the rounding trajectory $F_c(x)$ depends solely on the binary bit-structure $(\tau, k)$ of $\hat{c}$, regardless of whether the unrounded mathematical constant $c \in \mathbb{R}_{>0}$ is integer, rational, algebraic irrational, or transcendental.
+\end{theorem}
+
+\begin{proof}
+By definition of the preservation boundary $E_1 = \nu + p - 1$ and the deterministic absorption boundary $E_2 = k + p + 1$, subtracting the two exponents yields $L = E_2 - E_1 = k - \nu + 2$. Substituting $\nu = k - (p - 1 - \tau)$ from \eqref{eq:valuation_decomposition} gives
+\[
+    L = k - \bigl(k - p + 1 + \tau\bigr) + 2 = (p - \tau) + 1 = \ell + 1.
+\]
+Since $2^{p-1} \le M < 2^p$, the trailing-zero count $\tau = v_2(M)$ is bounded by $0 \le \tau \le p - 1$. The lower bound $\tau = p - 1$ occurs if and only if $M = 2^{p-1}$ ($\ell = 1$, i.e., $\hat{c} = 2^k$), yielding $L_{\min} = 2$. The upper bound $\tau = 0$ occurs if and only if $M$ is odd ($\ell = p$, full significand occupancy), yielding $L_{\max} = p + 1$. Every intermediate integer $\ell \in \{2, \dots, p-1\}$ is realized by increments whose trailing zeros satisfy $\tau = p - \ell$. Finally, because hardware addition $\mathrm{fl}(y + \hat{c})$ accesses only the stored bit-pattern $\hat{c} \in \mathbb{F}_p$, two distinct real numbers $c_1 \neq c_2$ with $\mathrm{fl}(c_1) = \mathrm{fl}(c_2)$ produce identical discrete trajectories $F_{c_1}(x) \equiv F_{c_2}(x)$.
+\end{proof}
+
+\subsection{Orthogonal Characterization of the Six Experimental Families}
+\label{subsec:orthogonal_families}
+
+Rather than representing an arbitrary collection of test cases, the six increment families defined in our experimental framework span the entire parameter space of Theorem~\ref{thm:structural_completeness} across four primary structural regimes and one cross-cutting arithmetic control family:
+
+\begin{enumerate}
+    \item \textbf{Powers of two ($\mathcal{F}_{\mathrm{pow2}} = \{2^k\}$):} Realizes the minimal-span boundary $\tau = p - 1$ ($\ell = 1$), where $\nu = k$ and $L = 2$ binades across all scales. Both $x_1(c)$ and $x_2(c)$ shift monotonically with $k$, and the intermediate binade $E_1 + 1$ consists purely of exact half-ULP midpoints ($q = 1/2$).
+    
+    \item \textbf{Odd integers ($\mathcal{F}_{\mathrm{odd}} = \{2j + 1\}$):} Fixes the $2$-adic valuation at $\nu = 0$ ($\tau = p - 1 - k$) while varying $k = \lfloor \log_2 c \rfloor$. This decouples the two thresholds: $x_1(c) = (2^{p-1})^{1/m}$ remains invariant across the entire family, whereas $x_2(c)$ advances monotonically as $L = k + 2$ grows.
+    
+    \item \textbf{Even non-power-of-two integers ($\mathcal{F}_{\mathrm{even}} = \{2^a m_{\mathrm{odd}} : a \ge 1,\, m_{\mathrm{odd}} \ge 3\}$):} Isolates positive integer valuations $\nu = a \ge 1$ with finite significand width $2 \le \ell = k - a + 1 < p$, demonstrating how each additional factor of two shifts $x_1(c)$ upward by one binade ($L = k - a + 2$) relative to odd integers of comparable magnitude.
+    
+    \item \textbf{Proper dyadic rationals ($\mathcal{F}_{\mathrm{dyadic}} = \{a / 2^b : a \text{ odd},\, b \ge 1\}$):} Extends exact finite-bit representations into the negative valuation regime $\nu = -b < 0$ ($k < 0$), confirming that $E_1 = p - 1 - b$ drops below the unit-ULP threshold while preserving an exact termination of trailing zeros ($\ell \ll p$, narrow window $L = k + b + 2$).
+    
+    \item \textbf{Stored non-dyadic values ($\mathcal{F}_{\mathrm{nondyadic}} \subset \mathbb{Q} \setminus \mathbb{Z}[1/2]$):} Saturates the significand precision ($\tau \approx 0$, $\ell \approx p$), forcing the rounding error of $\mathrm{fl}(c) \neq c$ to occupy the least significant bit. Consequently, $x_1(c)$ collapses downward and the transition window expands to its theoretical maximum $L \in \{p, p+1\}$ (e.g., $L = 54$ in \texttt{binary64}). Transcendental constants such as $\pi$ and $e$ fall into this exact same structural equivalence class upon rounding to $\mathbb{F}_p$.
+    
+    \item \textbf{Multiples of three ($\mathcal{F}_{\mathrm{3k}} = \{3k\}$):} Serves as a transversal arithmetic control family. Because multiplication by an odd prime factor ($3$) preserves $2$-adic valuations ($v_2(3k) = v_2(k)$) while shifting binade exponents ($k \mapsto \lfloor \log_2(3k) \rfloor$), $\mathcal{F}_{\mathrm{3k}}$ interleaves odd ($\nu = 0$) and even ($\nu \ge 1$) valuations along a single arithmetic progression, isolating the sawtooth oscillation of $x_1(c)$ against the monotone staircase of $x_2(c)$.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Complete structural coverage of the IEEE~754 parameter space $(\nu, k, \ell, L)$ across the six experimental increment families.}
+\label{tab:family_completeness}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm} c c c >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Increment Family} & \textbf{Valuation $\nu$} & \textbf{Eff. Bits $\ell$} & \textbf{Span $L$} & \textbf{Boundary Behavior $(x_1, x_2)$} \\
+\midrule
+Powers of two ($\mathcal{F}_{\mathrm{pow2}}$) & $\nu = k$ & $1$ & $2$ (min) & Both $x_1, x_2$ step with $k$ \\
+Odd integers ($\mathcal{F}_{\mathrm{odd}}$) & $\nu = 0$ & $k + 1$ & $k + 2$ & Common $x_1$; $x_2$ steps with $k$ \\
+Even non-pow2 ($\mathcal{F}_{\mathrm{even}}$) & $\nu \in \mathbb{Z}_{\ge 1}$ & $k - \nu + 1$ & $k - \nu + 2$ & $x_1$ steps with $\nu$; $x_2$ with $k$ \\
+Dyadic rationals ($\mathcal{F}_{\mathrm{dyadic}}$) & $\nu \in \mathbb{Z}_{< 0}$ & $k - \nu + 1$ & $k - \nu + 2$ & Sub-unit $x_1$; narrow $L \ll p$ \\
+Non-dyadic ($\mathcal{F}_{\mathrm{nondyadic}}$) & $k - p + 1$ & $p$ (sat.) & $p + 1$ (max) & Minimal $x_1$; full-mantissa $L$ \\
+Multiples of $3$ ($\mathcal{F}_{\mathrm{3k}}$) & Oscillating $\ge 0$ & Variable & $k - \nu + 2$ & Comb-like $x_1$; monotone $x_2$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
