@@ -1,86 +1,1270 @@
 \chapter{Theoretical Framework}\label{ch:theory}
 
-\section{Binary floating-point spacing}
-A normal binary floating-point number of precision $p$ can be written
-\begin{equation}\label{eq:float}
- y=M\,2^{E-p+1},\qquad 2^{p-1}\le M<2^p,\quad M\in\mathbb{Z},
-\end{equation}
-where $E=\lfloor\log_2 y\rfloor$ is the binade exponent. If $y\in[2^E,2^{E+1})$, the upward spacing throughout the interior of that binade is
-\begin{equation}\label{eq:ulp}
- u=\ulp(y)=2^{E-p+1}.
-\end{equation}
-The spacing is constant within each binade and doubles at the next power of two. For binary64, the transition from $u=1$ to $u=2$ occurs at $y=2^{53}$; when $y\approx x^{10}$, this corresponds to $x\approx2^{53/10}\approx39.3966$. In binary32, the analogous transition is at $x\approx2^{24/10}\approx5.2780$.
+\section{Binary Floating-Point Spacing}
 
-\begin{figure}[htbp]
-\centering\includegraphics[width=.91\textwidth]{figs/01_ulp_staircase.png}
-\caption{Reconstructed binary64 ULP staircase for $x^{10}$. The dashed line marks $u=1$, and the dotted line marks the $u=2$ transition.}\label{fig:ulp}
+Floating-point arithmetic represents real numbers using a finite
+set of representable values. Unlike the real number system, in
+which infinitely many numbers lie between any two distinct
+values, floating-point numbers form a discrete set. Consequently,
+the distance between consecutive representable numbers is not
+constant and depends on the magnitude of the values and the
+precision of the format~\cite{goldberg1991,higham2002}.
+
+This distance is known as the \textit{floating-point spacing}.
+It plays an important role in understanding rounding errors
+and the limitations of numerical precision. For normalized
+binary floating-point numbers, the spacing is constant within
+the interior of a binade and changes when the exponent
+increases or decreases.
+
+The floating-point spacing is closely related to the
+\textit{Unit in the Last Place} (ULP), a quantity commonly
+used to describe floating-point precision and rounding errors.
+In this work, ULP denotes the local distance between consecutive
+representable numbers within a binade. Thus, an absolute
+numerical error can be expressed in ULPs by dividing its
+magnitude by the corresponding local spacing.
+
+\subsection{Binary Representation and Precision}
+
+A normalized binary floating-point number is represented
+using base 2 and a significand containing at most $p$
+significant bits. The parameter $p$ is called the
+\textit{precision} of the floating-point format.
+
+For example, consider the binary number $(1.101)_2$.
+Its significand contains four significant bits:
+$1$, $1$, $0$, and $1$. Therefore, this number has
+a precision of $p=4$.
+
+A positive normalized binary floating-point number can be
+represented in the form
+\begin{equation}
+\label{eq:float}
+    y=M\,2^{E-p+1},
+    \qquad
+    2^{p-1}\leq M<2^p,
+    \qquad M\in\mathbb{Z},
+\end{equation}
+where $M$ is the integer significand and $E$ is the
+exponent associated with the magnitude of the number.
+For $y>0$, this exponent is given by
+\[
+    E=\lfloor\log_2 y\rfloor.
+\]
+
+The restriction imposed on $M$ ensures that its binary
+representation contains exactly $p$ bits. For a floating-point
+system with precision $p=4$, for instance, the significand
+must be an integer between $8$ and $15$, inclusive.
+
+To illustrate this representation, consider first the
+number $y=13$. Since
+\[
+    2^3\leq 13<2^4,
+\]
+its exponent is $E=3$. Substituting $p=4$ and $E=3$
+into Equation~\eqref{eq:float} gives
+\[
+    13=M\,2^{3-4+1}=M.
+\]
+Therefore, the significand is $M=13$. Its binary
+representation is $1101_2$, which contains exactly
+four bits.
+
+Now consider a larger number, such as $y=22$, while
+keeping the same precision. In this case,
+\[
+    2^4\leq 22<2^5,
+\]
+so the exponent increases to $E=4$. The representation
+becomes
+\[
+    22=M\,2^{4-4+1}=2M,
+\]
+yielding $M=11$. Its binary significand is therefore
+$1011_2$, also containing four bits.
+
+These examples illustrate an important property of
+floating-point representation: the precision remains
+fixed, while the exponent changes to accommodate numbers
+of different magnitudes. Consequently, the significand
+does not need to increase in size as the represented
+number becomes larger. Instead, its scale is adjusted
+through powers of two.
+
+\subsection{Fractional Numbers and IEEE 754 Binary64}
+
+The same representation also applies to fractional numbers.
+The fact that the significand is an integer does not imply
+that floating-point values must be integers. Multiplication
+by a negative power of two allows the representation of
+fractional quantities using the same binary structure.
+
+For example, consider the number $y=1.5$. Since
+\[
+    2^0\leq 1.5<2^1,
+\]
+its exponent is $E=0$. For a precision of $p=4$,
+Equation~\eqref{eq:float} becomes
+\[
+    1.5=M\,2^{-3}.
+\]
+Solving for $M$ gives
+\[
+    M=1.5\times 2^3=12.
+\]
+The binary representation is therefore
+\begin{equation}
+    1.5=(1100)_2\,2^{-3}.
+\end{equation}
+
+In this case, the exponent determines the fractional
+scale of the number, while the integer significand
+contains its significant binary digits. This illustrates
+how the same representation used for integers also
+accommodates fractional values.
+
+However, not every decimal fraction has an exact finite
+representation in binary. For instance, the decimal
+number $0.1$ has a repeating binary expansion:
+\begin{equation}
+    (0.1)_{10}
+    =(0.0001100110011\ldots)_2.
+\end{equation}
+
+Since a floating-point format has finite precision,
+this expansion must be rounded to a representable value.
+Consequently, the stored binary floating-point value
+is an approximation of the original decimal number.
+
+This behavior is particularly relevant when considering
+the IEEE 754 binary64 format, commonly known as
+\textit{double precision} and widely used in modern
+computers. Binary64 uses 64 bits in total, divided into
+one sign bit, eleven exponent bits, and 52 fraction bits.
+For normalized numbers, the leading significand bit
+is implicitly equal to one. Therefore, the effective
+precision is $p=53$ bits.
+
+The normalized binary64 representation can be expressed as
+\begin{equation}
+    y=(-1)^s(1.f)_2\,2^E,
+\end{equation}
+where $s$ is the sign bit, $f$ represents the 52 explicitly
+stored fraction bits, and $E$ is the unbiased exponent.
+Equivalently, for positive normalized values, the integer
+significand $M$ satisfies
+\[
+    2^{52}\leq M<2^{53}.
+\]
+
+For example, the decimal value $0.5$ has the exact binary
+representation $(0.1)_2$, or equivalently
+\[
+    0.5=(1.0)_2\,2^{-1}.
+\]
+It can therefore be represented exactly in binary64.
+In contrast, the decimal value $0.1$ has an infinite
+repeating binary expansion and cannot be represented
+exactly using a finite number of bits. Its binary64
+representation is consequently an approximation.
+
+This distinction is important when interpreting numerical
+results. A decimal value supplied to a program is not
+necessarily stored exactly, even when it appears to
+contain only a few decimal digits. The conversion from
+decimal to binary may already introduce a rounding error
+before any arithmetic operation is performed.
+
+\subsection{Binades}
+
+The range of positive numbers between two consecutive
+powers of two is called a \textit{binade}. More formally,
+the binade associated with an integer exponent $E$ is
+defined by the interval
+\begin{equation}
+    [2^E,2^{E+1}).
+\end{equation}
+
+For example, the interval $[8,16)$ is the binade associated
+with $E=3$, while $[16,32)$ corresponds to $E=4$.
+Similarly, the intervals $[1,2)$, $[2,4)$, and $[4,8)$
+correspond to exponents $E=0$, $E=1$, and $E=2$,
+respectively.
+
+A binade should not be confused with the set of
+representable floating-point numbers itself. It defines
+a range of values within which the exponent remains
+constant. The actual representable numbers are discrete
+points within that range, and their distribution depends
+on the precision $p$.
+
+This distinction is important because the distance
+between consecutive representable numbers is constant
+within a binade but changes when the exponent increases.
+As a number crosses a power-of-two boundary and enters
+the next binade, the spacing between consecutive
+representable values doubles.
+
+\subsection{Derivation of Floating-Point Spacing}
+
+Consider two consecutive normalized floating-point
+numbers within the same binade. Since their exponents
+and precisions are identical, their integer significands
+differ by one. They can therefore be expressed as
+\[
+    y_1=M\,2^{E-p+1}
+\]
+and
+\[
+    y_2=(M+1)\,2^{E-p+1}.
+\]
+
+The distance between these two values is obtained by
+subtracting their representations:
+\begin{align}
+    y_2-y_1
+    &=(M+1)\,2^{E-p+1}
+      -M\,2^{E-p+1} \\
+    &=2^{E-p+1}.
+\end{align}
+
+Thus, the spacing between consecutive representable
+numbers within the interior of a binade is
+\begin{equation}
+\label{eq:ulp}
+    u=\ulp(y)=2^{E-p+1}.
+\end{equation}
+
+This quantity is commonly referred to as the
+\textit{Unit in the Last Place} (ULP). Since the exponent
+remains constant throughout a binade, the spacing is
+also constant within that interval.
+
+For example, consider again a floating-point system
+with precision $p=4$. Within the binade $[8,16)$,
+the exponent is $E=3$, resulting in a spacing of
+\[
+    u=2^{3-4+1}=1.
+\]
+The representable values are therefore
+\[
+    8,9,10,11,12,13,14,\text{ and }15.
+\]
+
+In the next binade, $[16,32)$, the exponent becomes
+$E=4$. The spacing consequently increases to
+\[
+    u=2^{4-4+1}=2,
+\]
+and the representable values become
+\[
+    16,18,20,22,24,26,28,\text{ and }30.
+\]
+
+The same principle applies to fractional values.
+In the binade $[1,2)$, for example, a system with
+$p=4$ has a spacing of
+\[
+    u=2^{0-4+1}=2^{-3}=0.125.
+\]
+Its representable values include
+$1.0$, $1.125$, $1.25$, $1.375$, and so on.
+Thus, the spacing does not depend on whether the
+represented values are integers or fractions, but
+on the binade exponent and the precision of the format.
+
+For IEEE 754 binary64, the precision is $p=53$.
+Therefore, the spacing within a binade associated
+with exponent $E$ is
+\begin{equation}
+\label{eq:binary64_ulp}
+    \ulp(y)=2^{E-52}.
+\end{equation}
+
+For instance, within the binade $[1,2)$, the spacing
+is $2^{-52}$. Within the binade $[2,4)$, it becomes
+$2^{-51}$. Similarly, within the binade
+$[\frac{1}{2},1)$, the spacing is $2^{-53}$.
+
+This behavior shows that the spacing doubles whenever
+the exponent increases by one. In other words, the
+distance between representable numbers increases with
+their magnitude, even though the precision remains
+unchanged.
+
+\begin{figure}[H]
+\centering
+    \includegraphics[width=.83\textwidth]{figs/fpsDensity.png}
+    \caption{Density of exact floating-point numbers represented in the IEEE 754 binary64 format.}
+    \label{fig:fpsDensity}
 \end{figure}
 
-\section{The computed function and exact final subtraction}
-Let
-\begin{equation}\label{eq:fn}
- y=\fl(x^{10}),\qquad s=\fl(y+c),\qquad f(x;c)=\fl(s-y).
-\end{equation}
-A central fact is that the subtraction in Equation~\eqref{eq:fn} need not introduce an additional error. Under $y\ge c>0$ and normal finite arithmetic, $s$ is sufficiently close to $y$ for the subtraction to be exact by Sterbenz's lemma (which states that $a-b$ is exactly representable when two floating-point operands satisfy $b/2\le a\le2b$ under the usual exponent-range hypotheses) \cite{sterbenz1974floating,higham2002accuracy}. Thus $f=s-y$ and the local error arises from the rounded addition.
 
-Write the positive stored increment in lowest binary terms as
-\begin{equation}\label{eq:nu}
- c=m2^{\nu},\qquad m\text{ a positive odd integer},\quad
- \lambda=\lfloor\log_2 c\rfloor.
+\section{Exact and inexact computed operations}
+
+Floating-point arithmetic does not necessarily produce
+an exact result when an arithmetic operation is performed.
+The result of an operation may not belong to the set of
+representable numbers and must therefore be rounded
+according to the rounding mode of the system.
+
+However, certain operations can be performed exactly
+under specific conditions. A well-known result in
+floating-point arithmetic, known as \textit{Sterbenz's
+lemma}, establishes a sufficient condition under which
+the subtraction of two floating-point numbers is exact
+\cite{sterbenz1974,higham2002}.
+
+\begin{lemma}[Sterbenz's Lemma]
+\label{lem:exact}
+In a floating-point number system with support for
+subnormal numbers, if $x$ and $y$ are floating-point
+numbers satisfying
+\begin{equation}
+    \frac{y}{2}\leq x\leq 2y,
 \end{equation}
-Here $\nu=\nu(c)$ is the exponent of the least significant nonzero bit in the exact stored value of $c$. This is meaningful even when the user typed a non-dyadic decimal: the stored binary32 or binary64 number is always dyadic.
+then
+\begin{equation}
+    \fl(x-y)=x-y.
+\end{equation}
+In other words, the difference is exactly representable.
+\end{lemma}
+
+To investigate the effect of rounding on the preservation
+of an additive increment, consider the following
+computation:
+\begin{equation}
+\label{eq:fn}
+    y=\fl(x^{10}),\qquad
+    s=\fl(y+c),\qquad
+    f(x;c)=\fl(s-y),
+\end{equation}
+where $x$ is the input value and $c$ is a positive
+stored floating-point increment.
+
+Assume that $y\geq c>0$. The exact sum then satisfies
+\[
+    y\leq y+c\leq 2y.
+\]
+Since $y$ and $2y$ are representable floating-point
+numbers, rounding the exact sum to the nearest
+representable value also gives a result $s$ satisfying
+\[
+    y\leq s\leq 2y.
+\]
+Therefore, the operands of the final subtraction
+satisfy the conditions of Sterbenz's lemma. The
+subtraction is consequently exact:
+\[
+    f(x;c)=\fl(s-y)=s-y.
+\]
+
+The addition, however, is not necessarily exact.
+The exact sum $y+c$ may not be representable in the
+floating-point format, in which case the computed
+result $s$ is a rounded approximation. We can describe
+the rounding error introduced by this addition as
+\begin{equation}
+    \delta=s-(y+c),
+\end{equation}
+which gives
+\[
+    s=(y+c)+\delta.
+\]
+
+Substituting this expression into the computation
+of $f(x;c)$ yields
+\begin{align}
+    f(x;c)
+    &=s-y\\
+    &=(y+c)+\delta-y\\
+    &=c+\delta.
+\end{align}
+
+Thus, under the condition $y\geq c>0$, the final
+subtraction does not introduce an additional rounding
+error. The difference between the computed result
+and the original increment is entirely determined
+by the rounding error introduced during the addition.
+
+To illustrate this behavior, consider a simplified
+floating-point system with precision $p=4$. Let
+$y=16$ and $c=0.1$. Since $y$ belongs to the binade
+$[16,32)$, the spacing between consecutive representable
+numbers is
+\[
+    u=2^{4-4+1}=2.
+\]
+The representable values in this binade are therefore
+$16$, $18$, $20$, $22$, $24$, $26$, $28$, and $30$.
+
+The exact sum is
+\[
+    y+c=16.1.
+\]
+Since $16.1$ is closer to $16$ than to $18$,
+round-to-nearest produces
+\[
+    s=\fl(16.1)=16.
+\]
+The subsequent subtraction is exact, yielding
+\[
+    f(x;c)=\fl(16-16)=0.
+\]
+Therefore, the increment $c=0.1$ is completely
+absorbed during the addition.
+
+Now consider another example in the same floating-point
+system, with $y=1$ and $c=0.1$. In the binade $[1,2)$,
+the spacing between consecutive representable numbers is
+\[
+    u=2^{0-4+1}=2^{-3}=0.125.
+\]
+The representable values in this binade include
+$1.0$, $1.125$, $1.25$, $1.375$, $1.5$,
+$1.625$, $1.75$, and $1.875$.
+
+The exact sum is
+\[
+    y+c=1.1.
+\]
+Since $1.1$ is closer to $1.125$ than to $1.0$,
+round-to-nearest produces
+\[
+    s=\fl(1.1)=1.125.
+\]
+The subsequent subtraction is exact, yielding
+\[
+    f(x;c)=\fl(1.125-1)=0.125.
+\]
+In this case, the increment is not completely absorbed.
+Instead, the original increment $c=0.1$ is rounded
+to the local spacing of $0.125$ during the addition.
+
+These examples illustrate two different outcomes of
+the same computation. Depending on the magnitude of
+the value to which the increment is added, the increment
+may be completely absorbed or may be rounded to a
+different representable value. The local floating-point
+spacing determines which of these behaviors can occur.
+
+
+\subsection{Binary Representation of the Stored Increment}
+
+Every finite number stored in a binary floating-point
+format can be expressed exactly as a dyadic rational
+number. Therefore, any positive stored increment $c$
+can be written in the form
+\begin{equation}
+\label{eq:nu}
+    c=m2^\nu,
+    \qquad
+    m\in\mathbb{N},
+    \quad m\text{ odd},
+\end{equation}
+where $\nu$ is an integer.
+
+This representation is obtained by expressing $c$ as
+an integer multiplied by a power of two and successively
+removing all factors of two from the integer until an
+odd integer remains. Consequently, the pair $(m,\nu)$
+uniquely identifies the exact stored value of $c$.
+
+The exponent $\nu$ indicates the position of the least
+significant nonzero bit in the binary representation
+of $c$. For example, consider $c=0.125$, whose binary
+representation is
+\[
+    c=(0.001)_2=1\times 2^{-3}.
+\]
+In this case, $m=1$ and $\nu=-3$.
+
+Similarly, for $c=0.375$, we have
+\[
+    c=(0.011)_2
+      =(11)_2\times 2^{-3}
+      =3\times 2^{-3},
+\]
+so that $m=3$ and $\nu=-3$.
+
+The same reasoning applies when the binary
+representation contains multiple nonzero fractional
+bits. For instance,
+\[
+    c=(0.00101)_2
+      =2^{-3}+2^{-5}
+      =5\times 2^{-5},
+\]
+which gives $m=5$ and $\nu=-5$. In this last example,
+the rightmost nonzero bit corresponds to the power
+$2^{-5}$, which determines the value of $\nu$.
+
+It is important to distinguish $\nu$ from the exponent
+that determines the binade containing $c$. We denote
+this exponent by
+\begin{equation}
+\label{eq:lambda}
+    \lambda=\lfloor\log_2 c\rfloor,
+\end{equation}
+so that
+\[
+    2^\lambda\leq c<2^{\lambda+1}.
+\]
+
+While $\lambda$ describes the magnitude of $c$ by
+identifying its binade, $\nu$ describes the position
+of its least significant nonzero binary bit. For
+example, when $c=0.375$, we obtain
+\[
+    2^{-2}\leq 0.375<2^{-1},
+\]
+and therefore $\lambda=-2$. However, since
+\[
+    0.375=3\times 2^{-3},
+\]
+its corresponding value of $\nu$ is $-3$. Thus,
+although both quantities are exponents, they describe
+different properties of the same number.
+
+This representation also applies when the original
+increment is specified as a decimal value that does
+not have a finite binary expansion. For example,
+the decimal number $0.1$ cannot be represented exactly
+in binary. When stored in binary32 or binary64, it
+is rounded to a nearby representable value.
+Nevertheless, the stored value has a finite binary
+representation and can therefore be expressed exactly
+as
+\[
+    c_{\mathrm{stored}}=m2^\nu,
+\]
+for some positive odd integer $m$ and integer exponent
+$\nu$.
+
+This distinction is essential because floating-point
+arithmetic operates on the stored binary values rather
+than on the original decimal expressions. Therefore,
+the parameters $m$ and $\nu$ used in the subsequent
+analysis refer to the exact stored increment, not
+necessarily to the decimal value originally supplied
+to the computation.
+
 
 \section{Nearest-grid rule and ties}
-\begin{proposition}[Binade-wise rounding model]\label{prop:grid}
-Assume round-to-nearest, ties-to-even; $y\ge c>0$; reuse of the same stored $y$; and $y+c<2^{E+1}$, so the exact sum remains in the same binade. Set $u=2^{E-p+1}$, $M=y/u\in\mathbb{Z}$, and $q=c/u$. Then
-\begin{equation}\label{eq:grid}
- f(x;c)=u\,k,\quad k=\begin{cases}
- q, & q\in\mathbb{Z},\\
- \lfloor q+\tfrac12\rfloor,&q\notin\mathbb{Z}+\tfrac12,\\
- \text{the integer in }\{\lfloor q\rfloor,\lceil q\rceil\}
- \text{ for which }M+k\text{ is even}, &q\in\mathbb{Z}+\tfrac12.
- \end{cases}
+
+As discussed in the previous sections, the spacing
+between consecutive representable floating-point
+numbers is constant within a binade. Therefore, the
+representable numbers within that interval can be
+viewed as points on a uniformly spaced grid. When
+an arithmetic operation produces a value that does
+not coincide with one of these points, the result
+must be rounded to a representable value.
+
+Consider again the computation
+\[
+    y=\fl(x^{10}),\qquad
+    s=\fl(y+c),\qquad
+    f(x;c)=\fl(s-y),
+\]
+where $y$ and $c$ are positive stored floating-point
+values. Assume that the same stored value of $y$ is
+used in both operations and that the arithmetic
+follows the round-to-nearest, ties-to-even rounding
+mode.
+
+Let $E$ denote the exponent of the binade containing
+$y$, and let $p$ be the precision of the floating-point
+format. The spacing between consecutive representable
+numbers in this binade is
+\[
+    u=2^{E-p+1}.
+\]
+
+Since $y$ is itself a representable number, it can
+be expressed as an integer multiple of this spacing:
+\[
+    y=Mu,\qquad M\in\mathbb{Z}.
+\]
+Thus, $M$ identifies the position of $y$ on the
+representable grid.
+
+Similarly, the increment $c$ can be expressed in
+units of the same spacing by defining
+\[
+    q=\frac{c}{u}.
+\]
+The quantity $q$ indicates how many grid intervals
+correspond to the increment $c$. It does not
+necessarily have to be an integer, since the increment
+may be smaller than, or fall between, consecutive
+grid intervals.
+
+Using these definitions, the exact sum can be written
+as
+\[
+    y+c=Mu+c=u(M+q).
+\]
+The floating-point addition rounds this value to the
+nearest representable point on the grid. Consequently,
+its stored result can be written as
+\[
+    s=u(M+k),
+\]
+where $k$ is an integer representing the number of
+grid intervals effectively added to $y$.
+
+The value of $k$ depends on the rounding of $q$ and,
+in the case of a tie, on the parity of the resulting
+grid position $M+k$. More precisely, if $q$ is an
+integer, the increment already corresponds to an
+exact number of grid intervals, and therefore $k=q$.
+If $q$ is not an integer, the nearest integer determines
+the rounded increment, except when $q$ lies exactly
+halfway between two consecutive integers. In that
+case, the ties-to-even rule selects the integer for
+which $M+k$ is even.
+
+The resulting rounding rule can therefore be
+expressed as follows.
+
+\begin{proposition}[Binade-wise rounding model]
+\label{prop:grid}
+Assume round-to-nearest, ties-to-even arithmetic,
+with support for subnormal numbers and no overflow.
+Let $y\geq c>0$, and assume that the rounded sum
+$s=\fl(y+c)$ remains in the same binade as $y$.
+Let
+\[
+    u=2^{E-p+1},\qquad
+    M=\frac{y}{u}\in\mathbb{Z},\qquad
+    q=\frac{c}{u}.
+\]
+Then
+\begin{equation}
+\label{eq:grid}
+    f(x;c)=u\,k,
+    \qquad
+    k=
+    \begin{cases}
+        q, & q\in\mathbb{Z},\\[4pt]
+        \left\lfloor q+\dfrac{1}{2}\right\rfloor,
+        & q\notin\mathbb{Z}+\dfrac{1}{2},\\[8pt]
+        \text{the integer in }
+        \{\lfloor q\rfloor,\lceil q\rceil\}
+        \text{ for which } M+k \text{ is even},
+        & q\in\mathbb{Z}+\dfrac{1}{2}.
+    \end{cases}
 \end{equation}
 \end{proposition}
+
 \begin{proof}
-The stored $y=Mu$ is a point on the binade's representable grid. Rounding $y+c=u(M+q)$ to nearest selects $s=u(M+k)$, with ties resolved by even $M+k$. Sterbenz's lemma makes the final subtraction exact, yielding $f=s-y=uk$.
+Since $y=Mu$ and $c=qu$, the exact sum is
+\[
+    y+c=u(M+q).
+\]
+Rounding this value to the nearest representable
+number in the same binade produces
+\[
+    s=u(M+k),
+\]
+where $k$ is the nearest integer to $q$. If $q$ is
+exactly halfway between two integers, the
+ties-to-even rule selects the value for which
+$M+k$ is even.
+
+Furthermore, since $y\geq c>0$, the exact sum
+satisfies
+\[
+    y\leq y+c\leq 2y.
+\]
+As $y$ and $2y$ are representable and no overflow
+occurs, the rounded value $s$ also satisfies
+\[
+    y\leq s\leq 2y.
+\]
+Therefore, Sterbenz's lemma guarantees that the
+final subtraction is exact:
+\[
+    f(x;c)=\fl(s-y)=s-y.
+\]
+
+Substituting $s=u(M+k)$ and $y=Mu$ gives
+\[
+    f(x;c)=u(M+k)-uM=uk.
+\]
+This completes the proof.
 \end{proof}
 
-In particular, all ties depend on the parity of the stored significand $M$, not only on the magnitude of $c$. For example, at $x=40$ in binary64, $y=40^{10}=10{,}485{,}760{,}000{,}000{,}000$ is exactly representable, $u=2$, and $M$ is even. Thus $c=1$ gives $f=0$, $c=3$ gives $f=4$, and $c=5$ gives $f=4$. A neighboring stored $y$ with odd $M$ can select the other side of a tie.
+The proposition shows that, under the stated
+conditions, the result of the computation is always
+an integer multiple of the local spacing $u$.
+However, the effective increment $uk$ does not
+necessarily coincide with the original increment $c$.
 
-\section{Thresholds and the width of the inexact region}
-\begin{proposition}[Transition binades]\label{prop:thresholds}
-Under the hypotheses of Proposition~\ref{prop:grid}, let
-\begin{equation}\label{eq:bounds}
- E_1=p+\nu,\qquad E_2=p+\lambda,\qquad
- L=E_2-E_1+1=\lambda-\nu+1.
-\end{equation}
-Below $E_1$, the grid resolves $c$ exactly. At $E_1$, the increment lies exactly halfway between two grid points and the result alternates between $c-u/2$ and $c+u/2$ according to parity. In subsequent binades through $E_2$, the rounded increment is a binade-dependent multiple of $u$; above $E_2$ it is zero. Consequently, in terms of $x$ the predicted transition interval is approximately
-\begin{equation}\label{eq:xthreshold}
- x_1=2^{(p+\nu)/10},\qquad
- x_2=2^{(p+1+\lambda)/10},\qquad
- \frac{x_2}{x_1}=2^{L/10}.
-\end{equation}
-These are thresholds in the exponent of the \emph{computed} $y$; their numerical $x$ locations may shift slightly because $y=\fl(x^{10})$ and because of finite input sampling.
-\end{proposition}
-\begin{proof}
-If $u\le2^{\nu}$, the power-of-two grid spacing divides $c=m2^{\nu}$, so $c/u$ is an integer and Equation~\eqref{eq:grid} returns $c$. The first larger spacing is $u=2^{\nu+1}$, where $q=m/2$ is a half-integer. For still larger powers of two, $q$ is neither integral nor halfway between consecutive integers. The rounded result becomes identically zero once $u>2c$, i.e., for exponents $E>p+\lambda$. The number of potentially inexact binades is therefore $L=(p+\lambda)-(p+\nu)+1$. The conversion from exponents of $y\approx x^{10}$ produces Equation~\eqref{eq:xthreshold}. If $c$ is itself a power of two, the final tie binade can yield either zero or $2c$; the fully absorbed regime starts in the following binade.
-\end{proof}
+In particular, when $q$ is an integer, the increment
+is preserved exactly. When $q$ is not an integer,
+it is rounded to the nearest multiple of $u$.
+The tie cases require additional attention because
+their outcome depends not only on the magnitude of
+$c$, but also on the parity of the initial grid
+position $M$.
 
-The integer $L$ is the binary bit length of the odd significand $m$. For $c=2^j$, $L=1$. For positive odd integers, $\nu=0$ and $L=\lfloor\log_2 c\rfloor+1$. For typical stored approximations to non-dyadic fractions, $L$ is close to the full precision $p$.
+Figure~\ref{fig:nearest_grid_rule} presents the
+nearest-grid rounding rule over a continuous range
+of normalized increments $q$. The resulting
+displacement $k$ has a piecewise-constant structure,
+since the rounded sum can only occupy integer
+positions on the local floating-point grid.
 
-\section{Error measured in ULPs}
-Whenever Proposition~\ref{prop:grid} applies, the normalized error is
-\begin{equation}\label{eq:eps}
- \varepsilon=\frac{f-c}{u}=k-q,\qquad |\varepsilon|\le\frac12.
-\end{equation}
-Thus the absolute error is bounded by half a ULP \emph{of $y$} in the stated regime. The bound is not a guarantee of small \emph{relative} error: $(f-c)/c$ can reach $-1$ under complete absorption, and can be appreciable even before that point.
-\begin{figure}[htbp]
-\centering\includegraphics[width=.83\textwidth]{figs/08_ulp_sawtooth.png}
-\caption{Theoretical normalized rounding error as a function of the increment measured in ULPs. Values at half-integer ties require the parity rule.}\label{fig:sawtooth}
+Away from halfway cases, both parity configurations
+produce the same displacement. Differences occur
+only when $q$ is exactly halfway between two
+consecutive integers. At these points, the selected
+integer depends on the parity of the initial
+position $M$, as required by the ties-to-even rule.
+
+The figure therefore provides a graphical
+interpretation of the rounding proposition and
+highlights the discrete nature of the recovered
+increment $f(x;c)=uk$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=.8\textwidth]
+    {figs/2/nearest_grid_rule.png}
+    \caption{Nearest-grid rounding rule showing the
+    relationship between the normalized increment
+    $q=c/u$ and the selected integer displacement $k$.
+    The halfway cases depend on the parity of the
+    initial grid position $M$.}
+    \label{fig:nearest_grid_rule}
 \end{figure}
 
-\section{Qualifications at binade borders and for \texorpdfstring{$y<c$}{y less than c}}\label{sec:exceptions}
-At the upper edge of a binade, $y+c$ may cross into the next binade, where the spacing is $2u$. The fixed-$u$ nearest-grid formula then requires modification. The supplied extended manuscript gives a bound of $|f-c|\le u$ for this crossing case when $y\ge c$, instead of the interior bound $u/2$ \cite{rocha2026bookdraft}.
+To illustrate this behavior, consider the computation
+at $x=40$ in IEEE 754 binary64. In this case,
+\[
+    y=40^{10}
+     =10{,}485{,}760{,}000{,}000{,}000.
+\]
+This value is exactly representable in binary64 and
+belongs to the binade $[2^{53},2^{54})$. Since the
+precision is $p=53$, the spacing within this binade is
+\[
+    u=2^{53-53+1}=2.
+\]
 
-For $y<c$, the final subtraction need not satisfy Sterbenz's hypotheses, and the same manuscript provides a broader bound $|f-c|\le2\ulp(c)$ with a proof sketch. It reports the stronger empirical observation $|f-c|\le\ulp(c)$ in tested samples, but does not claim to have proved that stronger statement. Neither phenomenon should be hidden by interpreting Equation~\eqref{eq:xthreshold} as a universal exact classification for every $x$.
+The corresponding grid position is
+\[
+    M=\frac{y}{u}
+     =5{,}242{,}880{,}000{,}000{,}000,
+\]
+which is even.
+
+First, consider $c=1$. In this case,
+\[
+    q=\frac{1}{2}=0.5.
+\]
+The exact sum lies halfway between $y$ and $y+2$.
+Since $M$ is even, the ties-to-even rule selects
+$k=0$. Therefore,
+\[
+    f(40;1)=2\cdot 0=0.
+\]
+The increment is completely absorbed during the
+addition.
+
+Now consider $c=3$. We obtain
+\[
+    q=\frac{3}{2}=1.5.
+\]
+The two candidate integers are $1$ and $2$.
+Since $M$ is even, $M+2$ is even, and the rounding
+rule selects $k=2$. Consequently,
+\[
+    f(40;3)=2\cdot 2=4.
+\]
+Although the original increment is $3$, the
+computed increment is $4$.
+
+Finally, for $c=5$, we have
+\[
+    q=\frac{5}{2}=2.5.
+\]
+The candidate integers are now $2$ and $3$.
+Again, $M+2$ is even, so the selected value is
+$k=2$. Thus,
+\[
+    f(40;5)=2\cdot 2=4.
+\]
+
+Figure~\ref{fig:nearest_grid_ties} illustrates the local
+floating-point grid and the rounding of three halfway
+cases. The horizontal axis represents the displacement
+from the initial value $y$, measured in units of the
+local spacing $u$. Thus, the exact sum $y+c$ is located
+at the normalized position $q=c/u$, whereas the rounded
+sum is located at the integer position $k$.
+
+For $M$ even, the increment $q=0.5$ is rounded to
+$k=0$, meaning that the addition does not change the
+stored value. For $q=1.5$ and $q=2.5$, the selected
+positions are $k=2$ in both cases. These results
+illustrate that halfway rounding is determined by the
+parity of the resulting significand position $M+k$,
+rather than by a fixed preference for rounding upward
+or downward.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]
+    {figs/2/nearest_grid_ties_redesigned.png}
+    \caption{Nearest-grid rounding for three halfway cases
+    with an even initial grid position $M$. The crosses
+    represent the exact sums, while the stars indicate
+    the rounded results.}
+    \label{fig:nearest_grid_ties}
+\end{figure}
+
+
+
+These examples illustrate that the same local spacing
+and the same initial grid position can produce
+different results depending on the increment. They
+also show that the ties-to-even rule does not simply
+round every halfway case upward or downward. Instead,
+it selects the result whose final grid position,
+$M+k$, is even. If the initial grid position $M$
+were odd, the opposite candidate would be selected
+in each of these tie cases.
+
+
+The dependence on the parity of the initial grid
+position is further examined in
+Figure~\ref{fig:parity_ties}. The figure compares the
+integer displacement $k$ obtained for even and odd
+values of $M$, considering the same normalized
+increments.
+
+The results show that the selected displacement
+changes when the parity of $M$ changes. For instance,
+when $q=0.5$, an even initial position produces
+$k=0$, whereas an odd initial position produces
+$k=1$. Consequently, the same exact increment may
+either be absorbed or contribute one full spacing
+to the rounded result.
+
+This behavior follows directly from the
+round-to-nearest, ties-to-even rule, which selects
+the candidate for which the resulting integer
+position $M+k$ is even.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=.8\textwidth]
+    {figs/2/parity_ties.png}
+    \caption{Comparison of the selected grid displacement
+    $k$ for even and odd initial grid positions $M$.
+    The results illustrate the dependence of halfway
+    rounding cases on the parity of $M$.}
+    \label{fig:parity_ties}
+\end{figure}
+
+
+\section{Thresholds and the width of the inexact region}
+
+The nearest-grid rule provides a way to determine
+how the computed increment depends on the local
+floating-point spacing. In particular, the ratio
+between the stored increment $c$ and the spacing $u$
+determines whether the increment is preserved exactly,
+rounded to a different value, or completely absorbed.
+
+Recall that the stored increment can be expressed as
+\[
+    c=m2^\nu,
+    \qquad m\text{ odd},
+\]
+and that the spacing within a binade with exponent
+$E$ is
+\[
+    u=2^{E-p+1}.
+\]
+The ratio between the increment and the local spacing
+is therefore
+\[
+    q=\frac{c}{u}
+      =m2^{p+\nu-E-1}.
+\]
+
+As the exponent $E$ increases, the spacing $u$
+doubles from one binade to the next. Consequently,
+the value of $q$ is successively divided by two.
+This produces different rounding regimes depending
+on the magnitude of $y$.
+
+When the spacing is sufficiently small, $q$ is an
+integer and the increment can be represented as an
+exact number of grid intervals. As the spacing
+increases, $q$ eventually becomes a half-integer,
+and the result depends on the ties-to-even rule.
+In subsequent binades, the increment is rounded
+to a different integer multiple of the spacing.
+Finally, when $q$ becomes smaller than one half,
+the increment is rounded to zero and is completely
+absorbed.
+
+The transition exponents can be expressed directly
+in terms of the binary representation of $c$.
+
+\begin{proposition}[Transition binades]
+\label{prop:thresholds}
+Under the hypotheses of Proposition~\ref{prop:grid},
+let
+\begin{equation}
+\label{eq:bounds}
+    E_1=p+\nu,\qquad
+    E_2=p+\lambda,\qquad
+    L=E_2-E_1+1=\lambda-\nu+1.
+\end{equation}
+
+For binades with $E<E_1$, the grid resolves $c$
+exactly. At $E=E_1$, the increment lies exactly
+halfway between two grid points, and the result
+is rounded to either $c-u/2$ or $c+u/2$, according
+to the parity of the grid position.
+
+In subsequent binades through $E_2$, the rounded
+increment is a binade-dependent integer multiple
+of $u$. For $E>E_2$, the rounded increment is zero.
+
+Consequently, in terms of $x$, the predicted
+transition interval is approximately
+\begin{equation}
+\label{eq:xthreshold}
+    x_1=2^{(p+\nu)/10},
+    \qquad
+    x_2=2^{(p+1+\lambda)/10},
+    \qquad
+    \frac{x_2}{x_1}=2^{L/10}.
+\end{equation}
+
+These thresholds are defined in terms of the exponent
+of the \emph{computed} value $y$. Their numerical
+locations in terms of $x$ may shift slightly because
+$y=\fl(x^{10})$ and because the input values are
+sampled at finite intervals.
+\end{proposition}
+
+\begin{proof}
+Recall that
+\[
+    q=\frac{c}{u}
+      =m2^{p+\nu-E-1}.
+\]
+
+First, consider binades for which $E\leq E_1-1$.
+Since $E_1=p+\nu$, we have
+\[
+    p+\nu-E-1\geq 0.
+\]
+Therefore, $q$ is an integer because $m$ is an
+integer. According to Proposition~\ref{prop:grid},
+the increment is preserved exactly:
+\[
+    f(x;c)=c.
+\]
+
+At the first transition exponent $E=E_1=p+\nu$,
+the spacing becomes
+\[
+    u=2^{E_1-p+1}=2^{\nu+1}.
+\]
+Consequently,
+\[
+    q=\frac{m2^\nu}{2^{\nu+1}}
+      =\frac{m}{2}.
+\]
+Since $m$ is odd, $q$ is a half-integer. The
+rounded increment is therefore determined by the
+ties-to-even rule and can take either of the values
+\[
+    f(x;c)=c-\frac{u}{2}
+    \qquad\text{or}\qquad
+    f(x;c)=c+\frac{u}{2}.
+\]
+
+For subsequent binades, the value of $q$ is divided
+by two each time the exponent increases by one.
+Since $m$ is odd, these values are no longer
+half-integers after the first transition. The
+rounded increment is therefore determined by the
+nearest integer to $q$.
+
+Complete absorption occurs when
+\[
+    q<\frac{1}{2}.
+\]
+Equivalently,
+\[
+    \frac{c}{u}<\frac{1}{2}
+    \quad\Longleftrightarrow\quad
+    u>2c.
+\]
+Substituting $c=m2^\nu$ and
+$u=2^{E-p+1}$ gives
+\[
+    2^{E-p+1}>m2^{\nu+1}.
+\]
+Taking the base-two logarithm and using
+$\lambda=\lfloor\log_2 c\rfloor$ yields
+\[
+    E>p+\lambda=E_2.
+\]
+Thus, the increment is completely absorbed for
+exponents $E>E_2$.
+
+The number of binades from the first transition
+$E_1$ through the last potentially inexact binade
+$E_2$, inclusive, is
+\[
+    L=E_2-E_1+1
+     =(p+\lambda)-(p+\nu)+1
+     =\lambda-\nu+1.
+\]
+
+Finally, since $y=\fl(x^{10})$, the approximate
+relation between the exponent of $y$ and the
+magnitude of $x$ is
+\[
+    y\approx x^{10}.
+\]
+The transition exponents therefore correspond
+approximately to
+\[
+    x_1=2^{E_1/10}
+       =2^{(p+\nu)/10}
+\]
+and
+\[
+    x_2=2^{(E_2+1)/10}
+       =2^{(p+\lambda+1)/10}.
+\]
+Taking their ratio gives
+\[
+    \frac{x_2}{x_1}
+    =2^{(\lambda-\nu+1)/10}
+    =2^{L/10}.
+\]
+
+If $c$ is itself a power of two, then $m=1$ and
+$\lambda=\nu$. In this special case, the final
+potentially inexact binade is also a tie binade:
+the result can be either zero or $2c$, depending
+on the parity of the grid position. Complete
+absorption is guaranteed only in the following
+binade. This completes the proof.
+\end{proof}
+
+The integer $L$ is equal to the binary bit length
+of the odd significand $m$. Indeed, since
+$c=m2^\nu$, we have
+\[
+    \lambda
+    =\lfloor\log_2(m2^\nu)\rfloor
+    =\lfloor\log_2m\rfloor+\nu.
+\]
+Therefore,
+\begin{equation}
+\label{eq:bit_length}
+    L=\lambda-\nu+1
+     =\lfloor\log_2m\rfloor+1.
+\end{equation}
+
+This relation gives $L$ a direct interpretation
+in terms of the binary representation of the stored
+increment. For example, if $c=2^j$, then $m=1$
+and $L=1$. For positive odd integers, $\nu=0$,
+so that
+\[
+    L=\lfloor\log_2c\rfloor+1,
+\]
+which is precisely the number of bits required
+to represent $c$ in binary.
+
+For typical stored approximations to non-dyadic
+fractions, the odd significand $m$ contains a
+number of bits close to the full precision $p$.
+Consequently, the number of potentially inexact
+binades can also be close to the precision of the
+floating-point format.
+
+It is important to distinguish the exponent thresholds
+from their corresponding locations in the input
+variable $x$. The thresholds $E_1$ and $E_2$ are
+defined in terms of the binade containing the computed
+value $y$. The expressions for $x_1$ and $x_2$ are
+obtained from the approximation $y\approx x^{10}$.
+Since the value used in the computation is actually
+$y=\fl(x^{10})$, and since numerical experiments
+evaluate a finite set of input values, the observed
+transitions may not occur exactly at the predicted
+values of $x$.
+
+
+\section{Error measured in ULPs}
+
+The nearest-grid proposition also provides a direct
+bound for the absolute error in terms of the local
+floating-point spacing. Whenever the hypotheses of
+Proposition~\ref{prop:grid} are satisfied, the
+computed increment is $f=uk$, while the original
+stored increment is $c=uq$. Therefore, their
+difference is
+\[
+    f-c=uk-uq=u(k-q).
+\]
+
+Dividing this difference by the local spacing $u$
+gives the normalized error
+\begin{equation}
+\label{eq:eps}
+    \varepsilon=\frac{f-c}{u}=k-q.
+\end{equation}
+
+Since $k$ is the integer selected by rounding $q$
+to the nearest integer, the distance between $k$
+and $q$ cannot exceed one half. Thus,
+\begin{equation}
+\label{eq:ulp_error_bound}
+    |\varepsilon|\leq\frac{1}{2}.
+\end{equation}
+
+Equivalently, the absolute error satisfies
+\[
+    |f-c|\leq\frac{u}{2}.
+\]
+
+Therefore, under the assumptions of
+Proposition~\ref{prop:grid}, the absolute error
+is bounded by half a ULP of $y$. This bound
+describes the maximum difference between the
+original increment and the increment recovered
+after the addition and subtraction.
+
+However, a small absolute error measured in ULPs
+does not necessarily imply a small relative error.
+The relative error with respect to the original
+increment is
+\begin{equation}
+\label{eq:relative_error}
+    \frac{f-c}{c}
+    =\frac{k-q}{q}
+    =\frac{\varepsilon}{q}.
+\end{equation}
+
+As $q$ decreases, the same absolute rounding error
+can represent a larger fraction of the original
+increment. In particular, when the increment is
+completely absorbed, $f=0$, and the relative error
+becomes
+\[
+    \frac{f-c}{c}=-1.
+\]
+Thus, the normalized absolute error remains bounded
+by half a local ULP within the stated regime, while
+the relative error can reach its maximum magnitude
+of one under complete absorption.
+
+The behavior of the normalized error as a function
+of $q$ is illustrated in Figure~\ref{fig:sawtooth}.
+The resulting pattern reflects the rounding of the
+increment to integer multiples of the local spacing.
+At half-integer values, the selected result depends
+on the parity of the initial grid position $M$,
+as established by Proposition~\ref{prop:grid}.
+
+\begin{figure}[H]
+\centering
+    \includegraphics[width=.83\textwidth]{figs/08_ulp_sawtooth.png}
+    \caption{Theoretical normalized rounding error as a function of the increment measured in ULPs. Values at half-integer ties require the parity rule.}
+    \label{fig:sawtooth}
+\end{figure}
+
+
+\section{Qualifications at binade borders and for
+\texorpdfstring{$y<c$}{y less than c}}
+\label{sec:exceptions}
+
+The previous results were derived under the assumption
+that the rounded sum $s=\fl(y+c)$ remains in the same
+binade as $y$. This condition allows the addition
+to be described using a fixed spacing $u$ and a
+uniformly spaced grid. However, when the exact sum
+is sufficiently close to the upper boundary of a
+binade, the rounded result may enter the next binade,
+where the spacing is twice as large.
+
+In this situation, the fixed-$u$ nearest-grid formula
+of Proposition~\ref{prop:grid} no longer applies
+directly, since the representable values on the two
+sides of the binade boundary do not belong to a
+single uniformly spaced grid. Nevertheless, when
+$y\geq c$, Sterbenz's lemma still guarantees that
+the final subtraction is exact, provided that the
+rounded sum satisfies its hypotheses.
+
+For this boundary-crossing case, the error estimate
+can be extended to
+\begin{equation}
+\label{eq:boundary_error}
+    |f-c|\leq u,
+\end{equation}
+where $u$ is the spacing in the original binade
+containing $y$. This is a wider bound than the
+interior estimate $u/2$, reflecting the fact that
+the spacing in the next binade is $2u$.
+
+A different situation occurs when $y<c$. In this
+case, the condition required by Sterbenz's lemma
+is not necessarily satisfied by the operands of
+the final subtraction. Consequently, the argument
+used previously to establish the exactness of
+$\fl(s-y)$ can no longer be applied directly.
+
+For this regime, a broader error estimate is
+\begin{equation}
+\label{eq:small_y_error}
+    |f-c|\leq 2\ulp(c).
+\end{equation}
+The derivation of this estimate uses a separate
+argument rather than the direct application of
+Sterbenz's lemma. The available proof is presented
+as a proof sketch, and therefore this bound should
+be distinguished from the result established under
+the hypotheses of Proposition~\ref{prop:grid}.
+
+Numerical experiments have also shown a stronger
+empirical observation:
+\begin{equation}
+\label{eq:empirical_small_y_error}
+    |f-c|\leq\ulp(c).
+\end{equation}
+This tighter bound has held for the tested samples,
+but it is not claimed here as a general theoretical
+result.
+
+These qualifications are important when interpreting
+the transition thresholds and the error bounds
+derived in the previous sections. The estimates
+describe the behavior under specific assumptions
+about the relative magnitudes of $y$ and $c$, as
+well as the location of the rounded sum within
+the floating-point representation. In particular,
+Equation~\eqref{eq:xthreshold} should not be
+interpreted as a universal exact classification
+for every value of $x$. Binade-boundary crossings,
+the regime $y<c$, and the finite sampling of the
+input variable can all affect the observed behavior.

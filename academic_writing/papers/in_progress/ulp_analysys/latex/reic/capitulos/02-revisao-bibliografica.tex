@@ -2,7 +2,27 @@
 \section{Revisão Bibliográfica}
 
 
-
+In this work, we introduce the function
+\begin{equation}
+    \label{eq:main_function}
+    f(x;c)=
+    \fl\left(
+        \fl(y+c)-y
+    \right),
+    \qquad
+    y=\fl(x^{10}),
+\end{equation}
+to investigate how floating-point rounding affects the
+preservation of a small additive increment. The function
+measures the portion of the increment $c$ that remains
+after the addition of $c$ to the computed value of
+$x^{10}$ and the subsequent subtraction of that same
+stored value. Although the absorption of small increments
+is a known phenomenon in floating-point arithmetic
+\cite{goldberg1991,higham2002,mikaitis2026}, the present
+work uses this computational expression to characterize
+its behavior as a function of the magnitude of $x$,
+the floating-point precision, and the stored increment.
 \subsection{Aritmética de Ponto Flutuante}
 A norma IEEE 754 é um padrão amplamente adotado para a representação e manipulação de números em ponto flutuante em sistemas de hardware ou software. Ela define formatos de representação, regras de arredondamento, operações aritméticas e tratamento de exceções para garantir consistência e precisão nos cálculos numéricos. A norma especifica diferentes formatos de ponto flutuante, como simples precisão (32 bits) e dupla precisão (64 bits), cada um com sua própria estrutura de bits para representar o sinal, o expoente e a mantissa do número. Além disso, a norma estabelece regras para operações aritméticas, como adição, subtração, multiplicação e divisão, incluindo o tratamento de casos especiais, como overflow, underflow, NaN (Not a Number) e infinitos (\cite{IEEE754_2019}). A norma IEEE 754 é fundamental para garantir a interoperabilidade entre diferentes sistemas computacionais e linguagens de programação, permitindo que cálculos numéricos sejam realizados de forma consistente e previsível.
 

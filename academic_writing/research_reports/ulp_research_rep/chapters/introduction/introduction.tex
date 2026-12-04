@@ -1,6 +1,9 @@
 \chapter{Introduction}\label{ch:intro}
 
 \section{Motivation}
+
+Numerical Methods are often used in all sorts of scientific and engineering applications. These methods are essential for solving problems that cannot be solved analytically or when analytical solutions are too complex to compute. Even so, the arithmetic used by computers are finite and cannot represent exactly all numbers, so it must handle the limitations of finite precision. Thus, it is important to understand the behavior of these methods in the presence of finite precision arithmetic and how they behave in the presence of rounding errors.
+
 The mathematical identity
 \begin{equation}\label{eq:real}
  (x^{10}+c)-x^{10}=c
@@ -20,7 +23,7 @@ The manuscript by Rocha dated 4 November 2026 provides a piecewise nearest-grid 
 This document reorganizes these materials into an English-language report while preserving the distinction between the published mathematical framework of floating-point rounding and the particular threshold notation used in the supplied project. The figures are regenerated in English from equivalent NumPy experiments; the plotting script is included. The full source files supplied by the author remain the primary evidence for the larger-scale experiments, and large-scale validation counts are reported as source claims rather than as experiments rerun for this report.
 
 \section{Scope and assumptions}
-The analysis principally considers finite, positive, normal operands in IEEE 754 \code{binary32} (precision $p=24$) and \code{binary64} ($p=53$) \cite{ieee7542019}. Operations round to nearest, with ties resolved toward an even least-significant significand bit. The power $x^{10}$ is evaluated once and its stored result $y$ is reused in the addition and subtraction. No fused evaluation, extended-precision intermediate, overflow, or underflow is assumed in the central argument. Most exact statements additionally require $y\ge c$ and require that the exact sum $y+c$ remain within the binade of $y$. These qualifications matter in interpreting early fractional results and samples close to powers of two.
+The analysis principally considers finite, positive, normal operands in IEEE 754 \code{binary32} (precision $p=24$) and \code{binary64} ($p=53$) \cite{ieee7542019}. Operations round to nearest, ties to even. The power $x^{10}$ is evaluated once and its stored result $y$ is reused in the addition and subtraction. No fused evaluation, extended-precision intermediate, overflow, or underflow is assumed in the central argument. Most exact statements additionally require $y\ge c$ and require that the exact sum $y+c$ remain within the binade of $y$. These qualifications matter in interpreting early fractional results and samples close to powers of two.
 
 \section{Organization}
 Chapter~\ref{ch:theory} introduces floating-point representation and derives the nearest-grid rule and thresholds. Chapter~\ref{ch:method} records the experimental setup and source datasets. Chapter~\ref{ch:results} reports observations, numeric tables, and visualizations. Chapter~\ref{ch:discussion} discusses exceptions, error-free transformations, and practical consequences; Chapter~\ref{ch:conclusion} concludes. Appendix~\ref{app:rep} supplies reproducibility instructions and notes about the source archives.
