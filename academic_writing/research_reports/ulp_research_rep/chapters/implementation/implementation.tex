@@ -2,208 +2,212 @@
 
 \section{Research design and computational strategy}
 
-The computational methodology is organized around two complementary dimensions: the arithmetic structure of the increment $c$ and the experimental procedures used to investigate its effect on floating-point addition and subtraction.
+The computational methodology is organized around two complementary dimensions: the binary arithmetic structure of the increment $c$ and the standardized numerical procedures used to evaluate its survival under floating-point addition and subtraction. Separating the algebraic structure of the input from the experimental pipeline makes it possible to isolate which rounding phenomena arise from the dyadic properties of $c$ and which depend on the target floating-point precision.
 
-The first dimension consists of dividing the increments into families according to their numerical and binary properties. This classification makes it possible to investigate whether different structures of $c$ produce distinct rounding patterns, absorption thresholds, and error distributions. The classification follows the binary representation introduced in Section~2.4, which provides a common basis for relating the odd integer factor of an increment to its power-of-two scale.
+The first dimension partitions candidate increments into structured families according to their odd integer factors, two-adic valuations, and binary representability (Section~2.4). The second dimension applies a uniform sequence of numerical probes to each family: stored representation inspection, rounding staircases, two-dimensional and three-dimensional absorption maps, multi-scale error quantification, tie-breaking enumeration, and cross-precision comparison between \texttt{binary32} and \texttt{binary64}.
 
-The second dimension consists of applying a common set of numerical experiments to the selected increment families. These experiments investigate the stored representation of each increment, the behavior of the computed result as the magnitude of the input changes, the regions in which the increment is absorbed or modified, and the errors introduced by floating-point rounding. Additional analyses examine tie-breaking behavior and compare the results obtained at different floating-point precisions.
-
-The numerical investigation considers the expression
+Throughout the investigation, we analyze the cataclysmic cancellation operator
 \begin{equation}\label{eq:experimental-expression}
  f_c(x)=\operatorname{fl}\left(
  \operatorname{fl}(g(x)+c)-g(x)
  \right),
 \end{equation}
-where $g(x)=x^{10}$ in the principal experiments. The intermediate value $y=\operatorname{fl}(g(x))$ is computed and stored before the addition, so that the operation under investigation is explicitly
-\begin{equation}
- f_c(x)=\operatorname{fl}\left(
- \operatorname{fl}(y+c)-y
- \right).
+with $g(x)=x^{10}$ serving as the principal benchmark function. To prevent compiler reassociation or fused multiply-add (FMA) contraction from altering the rounding sequence, the input $x$, the increment $c$, and the base evaluation $y$ are explicitly materialized in the target format prior to the shift-and-cancel steps:
+\begin{equation}\label{eq:materialized-expression}
+ \hat{x} = \operatorname{fl}(x), \qquad
+ \hat{c} = \operatorname{fl}(c), \qquad
+ y = \operatorname{fl}(g(\hat{x})), \qquad
+ f_c(x) = \operatorname{fl}\left(\operatorname{fl}(y+\hat{c})-y\right).
 \end{equation}
-This computational order is maintained throughout the experiments to ensure that the observed behavior corresponds to the intended sequence of floating-point operations.
+Figure~\ref{fig:rounding-pipeline} illustrates this deterministic evaluation pipeline and identifies the four rounding events ($\mathrm{R}_1$ through $\mathrm{R}_4$) governed by IEEE-754 round-to-nearest, ties-to-even (RNE) arithmetic.
 
-Each increment family is examined using the same general analytical framework. However, the selected values, sampling ranges, and precision settings may vary according to the properties being investigated. This approach allows comparisons between families without assuming that all increments exhibit the same rounding behavior.
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=\textwidth]{figs/method/rounding_pipeline.pdf}
+ \caption{Deterministic evaluation order and IEEE-754 RNE rounding points for $f_c(x)$. Materializing $y = \operatorname{fl}(g(\hat{x}))$ ensures that $\mathrm{R}_3$ captures the exact significand alignment loss during $y + \hat{c}$, whereas $\mathrm{R}_4$ recovers the quantized increment without re-evaluating $g(\hat{x})$.}
+ \label{fig:rounding-pipeline}
+\end{figure}
 
-\section{Floating-point conventions}
+Each increment family is examined under this common analytical protocol, while sampling intervals and grid resolutions are scaled to match the active binade thresholds of the chosen precision.
 
-Arithmetic results are compared at the precision used for each experiment. The binary64 experiments use NumPy's \code{float64}, while binary32 experiments cast both $x$ and $c$ to \code{float32} before arithmetic to avoid unintentional promotion.
+\section{Floating-point conventions and precision enforcement}
 
-Given a finite value $y$, the upward ULP in the numerical experiments is obtained from
+All numerical experiments conform to IEEE-754 binary floating-point arithmetic under the default RNE rounding mode. Experiments in \texttt{binary64} ($p = 53$, $E_{\min} = -1022$, $E_{\max} = 1023$) use NumPy's \code{float64} type, whereas \texttt{binary32} experiments ($p = 24$, $E_{\min} = -126$, $E_{\max} = 127$) cast both $x$ and $c$ to \code{float32} prior to arithmetic and execute typed array primitives (\code{np.add}, \code{np.subtract}) to prevent silent promotion to double precision.
+
+For any finite base value $y$, the local upward unit in the last place is computed directly from the hardware grid via
 \begin{equation}\label{eq:nextafter}
- \ulp(y)=\code{nextafter}(y,+\infty)-y.
+ \ulp(y)=\code{nextafter}(y,+\infty)-y,
 \end{equation}
-This quantity represents the distance from $y$ to the next greater representable floating-point number. It is used as the local spacing reference when expressing rounding errors in ULP units.
+implemented equivalently through \code{numpy.spacing(y)}. This definition holds uniformly across both normal binades, where $\ulp(y) = 2^{E - p + 1}$ for $2^E \le |y| < 2^{E+1}$, and the subnormal domain ($|y| < 2^{E_{\min}}$), where $\ulp(y) = 2^{E_{\min} - p + 1}$ remains constant. Input domains are bounded strictly below the overflow threshold $x_{\mathrm{ovf}} = 2^{(E_{\max}+1)/10}$ (approximately $6.08 \times 10^{30}$ in \texttt{binary64} and $7.13 \times 10^{3}$ in \texttt{binary32}) so that $y$ remains finite.
 
-For every sample, the recorded quantities include the increment $c$, the computed value $y$, the result $f_c(x)$, and the corresponding errors. The relative error is defined as
-\begin{equation}
- e_{\mathrm{rel}}=\frac{f_c(x)-c}{c},
-\end{equation}
-while the ULP-scaled error is given by
-\begin{equation}
- e_{\mathrm{ULP}}=\frac{f_c(x)-c}{\ulp(y)}.
-\end{equation}
-Where relevant, the absolute error
-\begin{equation}
- e_{\mathrm{abs}}=f_c(x)-c
-\end{equation}
-is also considered. These measures provide complementary descriptions of the numerical deviation: the absolute error quantifies its magnitude, the relative error measures it with respect to the intended increment, and the ULP-scaled error expresses it in terms of the local floating-point spacing.
+For every sampled pair $(x,c)$, the pipeline records $\hat{c}$, $y$, $\ulp(y)$, $f_c(x)$, and three complementary error metrics:
+\begin{align}
+ e_{\mathrm{abs}}(x,c) &= f_c(x) - c, \label{eq:err-abs}\\
+ e_{\mathrm{rel}}(x,c) &= \frac{f_c(x) - c}{c}, \label{eq:err-rel}\\
+ e_{\mathrm{ULP}}(x,c) &= \frac{f_c(x) - c}{\ulp(y)}. \label{eq:err-ulp}
+\end{align}
+Here, $e_{\mathrm{abs}}$ measures raw numerical deviation, $e_{\mathrm{rel}}$ normalizes loss relative to the intended signal magnitude (reaching $e_{\mathrm{rel}} = -1$ upon complete absorption), and $e_{\mathrm{ULP}}$ expresses quantization error in units of the local floating-point grid spacing.
+
+\paragraph{Binade-border crossing.} When $y \in [2^E, 2^{E+1})$ and $y + \hat{c} \ge 2^{E+1}$, the intermediate sum crosses an exponent boundary into the next binade, doubling the local grid spacing from $\ulp(y) = 2^{E-p+1}$ to $\ulp(y+\hat{c}) = 2^{E-p+2}$. Samples satisfying $\lfloor \log_2(y+\hat{c}) \rfloor > \lfloor \log_2(y) \rfloor$ are explicitly flagged so that boundary-induced jumps in quantization step size are distinguished from interior binade rounding.
 
 \section{Increment families and experimental parameters}
 
-The increments are divided into families according to their arithmetic structure. Their classification follows the representation introduced in Section~2.4. The purpose of this organization is to investigate how different odd factors, binary exponents, and initial representation properties influence the computed result.
+Following the two-adic decomposition $c = m \cdot 2^\nu$ ($m$ odd) introduced in Section~2.4, candidate increments are organized into six analytical families. Table~\ref{tab:increment-families} summarizes their mathematical definitions, sample cardinalities, and binary representability properties.
+
+\begin{table}[htbp]
+ \centering
+ \caption{Summary of experimental increment families, mathematical definitions, sample sizes per precision, and binary representation properties.}
+ \label{tab:increment-families}
+ \footnotesize
+ \renewcommand{\arraystretch}{1.15}
+
+ \begin{tabular}{@{}lll@{}}
+  \toprule
+  \multicolumn{3}{@{}l}{\textbf{Panel A: Algebraic and Binary Definitions}} \\
+  \midrule
+  \textbf{Family} & \textbf{Symbol} & \textbf{Formal Definition} \\
+  \midrule
+  Power-of-two & $\mathcal{C}_2$ & $\{2^\nu : \nu \in \mathbb{Z}\}$ \\
+  Odd integers & $\mathcal{C}_{\mathrm{odd}}$ & $\{c \in \mathbb{N} : c \equiv 1 \pmod 2\}$ \\
+  Even integers & $\mathcal{C}_{\mathrm{even}}$ & $\{c \in \mathbb{N} : 2 \mid c,\; c \neq 2^\nu \text{ for all } \nu \in \mathbb{Z}\}$ \\
+  Dyadic fractions & $\mathcal{C}_{\mathrm{dyadic}}$ & $\{m2^\nu : m \text{ odd},\; \nu < 0,\; m2^\nu < 1\}$ \\
+  Non-dyadic fractions & $\mathcal{C}_{\mathrm{non\text{-}dyadic}}$ & $\{c \in (0,1) : c \neq m2^\nu \text{ for all odd } m \in \mathbb{N},\; \nu \in \mathbb{Z}\}$ \\
+  Multiples of three & $\mathcal{C}_3$ & $\{c \in \mathbb{R} : c = 3n,\; n > 0\}$ \\
+  \bottomrule
+ \end{tabular}
+
+ \vspace{0.9em}
+
+ \begin{tabular}{@{}lllc@{}}
+  \toprule
+  \multicolumn{4}{@{}l}{\textbf{Panel B: Validation Scope and Floating-Point Storage}} \\
+  \midrule
+  \textbf{Family} & \textbf{Validation Size (per precision)} & \textbf{Binary Storage} & \textbf{Initial Error $\hat{c}-c$} \\
+  \midrule
+  Power-of-two ($\mathcal{C}_2$) & $20$ ($\nu = -20,\dots,-1$) & Exact (normal/subnormal) & $= 0$ \\
+  Odd integers ($\mathcal{C}_{\mathrm{odd}}$) & $1{,}001$ ($1$ to $2{,}001$) & Exact for $c < 2^p$ & $= 0$ \\
+  Even integers ($\mathcal{C}_{\mathrm{even}}$) & Parametric subsets & Exact for $c < 2^p$ & $= 0$ \\
+  Dyadic fractions ($\mathcal{C}_{\mathrm{dyadic}}$) & $300$ generated & Exact within precision & $= 0$ \\
+  Non-dyadic ($\mathcal{C}_{\mathrm{non\text{-}dyadic}}$) & $310$ ($10$ named $+ 300$ sampled) & Infinite binary expansion & $\neq 0$ \\
+  Multiples of three ($\mathcal{C}_3$) & Scaled ladder ($n = 2^k$) & Exact when $n = 2^k$ & $= 0$ \\
+  \bottomrule
+ \end{tabular}
+\end{table}
 
 \subsection{Power-of-two increments}
 
 The power-of-two family is defined by
 \begin{equation}\label{eq:power-two-family}
- \mathcal{C}_{2}
- =
- \left\{2^\nu:\nu\in\mathbb{Z}\right\}.
+ \mathcal{C}_{2} = \left\{2^\nu : \nu \in \mathbb{Z}\right\}.
 \end{equation}
-This family serves as the baseline experiment because powers of two have exact finite binary representations whenever they lie within the representable range of the floating-point format.
-
-The initial deterministic replication considers $c=2^{-k}$, with $k=1,\ldots,20$. Additional power-of-two values are considered when investigating the behavior across different binary scales and floating-point precisions.
+This family serves as the baseline control because every $c = 2^\nu$ within the representable exponent range has significand $1.000\dots0_2$ and zero initial representation error ($\hat{c} = c$). Moreover, since $v_2(2^\nu) = \lfloor \log_2(2^\nu) \rfloor = \nu$, its transition window attains the theoretical minimum width of two binades. The deterministic baseline evaluates $c = 2^{-k}$ for $k = 1, \ldots, 20$, while extended sweeps vary $\nu$ across positive and negative scales.
 
 \subsection{Odd integer increments}
 
 Odd integer increments are defined by
 \begin{equation}\label{eq:odd-integer-family}
- \mathcal{C}_{\mathrm{odd}}
- =
- \left\{c\in\mathbb{N}:c>0,\ c\equiv1\pmod{2}\right\}.
+ \mathcal{C}_{\mathrm{odd}} = \left\{c \in \mathbb{N} : c > 0,\; c \equiv 1 \pmod{2}\right\}.
 \end{equation}
-For these increments, the odd integer factor is greater than one, except for the value $c=1$. This family extends the baseline analysis by investigating how nontrivial integer factors influence the rounding pattern.
-
-The supplied validation code considers 1,001 odd integer increments from $1$ to $2,001$ for each floating-point precision.
+Every element satisfies $v_2(c) = 0$, fixing the onset of precision loss at the same left threshold $x_1(c)$ while varying the upper absorption boundary $x_2(c)$ with $\lfloor \log_2 c \rfloor$. The validation suite evaluates $1{,}001$ odd integers from $1$ to $2{,}001$ in both precisions.
 
 \subsection{Even integer increments}
 
-Even integer increments are positive integers divisible by two, excluding powers of two. The corresponding family is defined as
+Even integer increments are positive composite integers divisible by two but excluding pure powers of two:
 \begin{equation}\label{eq:even-integer-family}
- \mathcal{C}_{\mathrm{even}}
- =
- \left\{c\in\mathbb{N}:c>0,\ c\equiv0\pmod{2},\
- c\neq2^\nu\text{ for all }\nu\in\mathbb{Z}\right\}.
+ \mathcal{C}_{\mathrm{even}} = \left\{c \in \mathbb{N} : c > 0,\; c \equiv 0 \pmod{2},\; c \neq 2^\nu \text{ for all } \nu \in \mathbb{Z}\right\}.
 \end{equation}
-This restriction separates the family from the power-of-two baseline. Its purpose is to investigate integer increments with nontrivial odd factors at different binary scales.
+Excluding $\mathcal{C}_2$ isolates increments possessing both a nontrivial two-adic valuation $\nu = v_2(c) \ge 1$ and an odd factor $m = c / 2^\nu \ge 3$, allowing direct observation of the $\nu$-binade rightward shift in $x_1(c)$.
 
 \subsection{Dyadic fractional increments}
 
-Dyadic fractional increments are positive non-integer numbers with finite binary representations. They can be expressed as
+Dyadic fractional increments are positive non-integer numbers admitting a finite binary expansion:
 \begin{equation}\label{eq:dyadic-family}
- \mathcal{C}_{\mathrm{dyadic}}
- =
- \left\{m2^\nu:
- m\in\mathbb{N}\text{ odd},\
- \nu<0,\
- m2^\nu<1\right\}.
+ \mathcal{C}_{\mathrm{dyadic}} = \left\{m2^\nu : m \in \mathbb{N}\text{ odd},\; \nu < 0,\; m2^\nu < 1\right\},
 \end{equation}
-Examples include $3/8$, $5/8$, $3/16$, and $7/32$. Provided they lie within the representable range of the format, these values are exactly representable in binary. Their analysis therefore allows fractional increments to be investigated without an initial representation error.
-
-The supplied validation code includes 300 generated dyadic fractions for each precision.
+such as $3/8$, $5/8$, $3/16$, and $7/32$. Provided the significand bit-length of $m$ does not exceed $p$ and $\nu \ge E_{\min}$, these values are stored without rounding ($\hat{c} = c$), enabling the analysis of sub-unit increments free of input quantization noise. The validation code samples $300$ dyadic fractions per precision.
 
 \subsection{Non-dyadic fractional increments}
 
-Non-dyadic fractional increments are positive non-integer values that do not admit a finite binary representation. Their family can be described as
+Non-dyadic fractional increments are positive real numbers in $(0,1)$ without a finite binary representation:
 \begin{equation}\label{eq:non-dyadic-family}
- \mathcal{C}_{\mathrm{non-dyadic}}
- =
- \left\{c\in\mathbb{R}:0<c<1,\
- c\neq m2^\nu
- \text{ for all odd }m\in\mathbb{N},\ \nu\in\mathbb{Z}\right\}.
+ \mathcal{C}_{\mathrm{non\text{-}dyadic}} = \left\{c \in \mathbb{R} : 0 < c < 1,\; c \neq m2^\nu \text{ for all odd } m \in \mathbb{N},\; \nu \in \mathbb{Z}\right\},
 \end{equation}
-Examples include $1/3$, $1/5$, $2/3$, and $1/10$. Unlike dyadic fractions, these values must first be rounded to the target floating-point format. Their analysis therefore distinguishes the representation of the input increment from the rounding behavior of the subsequent arithmetic operations.
-
-The supplied validation code considers 310 non-dyadic inputs per precision, comprising ten named constants or fractions and 300 sampled real inputs.
+including $1/3$, $1/5$, $2/3$, $1/10$, and transcendental constants. Because $\hat{c} = \operatorname{fl}(c) \neq c$, these inputs undergo rounding event $\mathrm{R}_1$ before addition, allowing initial storage error ($\hat{c} - c$) to be separated from subsequent shift-and-cancel error ($f_c(x) - \hat{c}$). The validation code tests $310$ non-dyadic inputs per precision ($10$ named constants/fractions plus $300$ pseudo-random samples).
 
 \subsection{Multiples of three}
 
-Multiples of three constitute an additional comparison family:
+Multiples of three form a controlled scaling family:
 \begin{equation}\label{eq:multiples-three-family}
- \mathcal{C}_{3}
- =
- \left\{c\in\mathbb{R}:c=3n,\ n>0\right\}.
+ \mathcal{C}_{3} = \left\{c \in \mathbb{R} : c = 3n,\; n > 0\right\},
 \end{equation}
-This family is not disjoint from the preceding categories. Instead, it provides a controlled comparison of increments containing the same odd factor across different binary scales. For example,
-\begin{equation}
- 3=3\cdot2^0,\qquad
- 6=3\cdot2^1,\qquad
- \frac{3}{8}=3\cdot2^{-3}.
-\end{equation}
-Comparing these values makes it possible to investigate the influence of binary scaling while keeping the odd factor fixed. The selected values of $n$ determine whether the increments belong to the integer or fractional ranges.
+for instance $3 = 3 \cdot 2^0$, $6 = 3 \cdot 2^1$, and $3/8 = 3 \cdot 2^{-3}$. Holding the odd factor $m = 3$ constant while varying the binary exponent $\nu$ isolates the pure scale-invariance properties of floating-point binades.
 
 \section{Experimental procedures}
 
-A common sequence of numerical procedures is applied to the increment families. Each procedure examines a different aspect of the computed result, allowing the rounding behavior to be characterized from several complementary perspectives.
+Each increment family is subjected to six standardized analytical procedures designed to characterize both local quantization steps and global parameter-space geometry.
 
 \subsection{Stored representation analysis}
 
-The first procedure examines how the selected increments are represented in the target floating-point format. For each value of $c$, the numerical representation is compared with the intended mathematical value.
-
-This distinction is particularly relevant for non-dyadic fractions, which generally cannot be represented exactly in binary floating-point arithmetic. Consequently, the value used by the addition may already differ from the original input. Separating this initial representation error from the subsequent arithmetic error is necessary to interpret the computed results correctly.
+First, each candidate increment $c$ is cast to the target precision to obtain $\hat{c} = \operatorname{fl}(c)$, and the storage discrepancy $\hat{c} - c$ is recorded. Separating $\mathrm{R}_1$ from $\mathrm{R}_3$ prevents input rounding in $\mathcal{C}_{\mathrm{non\text{-}dyadic}}$ from being misattributed to catastrophic cancellation during $y + \hat{c}$.
 
 \subsection{Rounding staircase analysis}
 
-The rounding staircase experiments investigate how the computed increment changes as the magnitude of $y$ increases while $c$ remains fixed.
+With $c$ held fixed, $f_c(x)$ is evaluated across a dense grid of $x$ spanning the transition window $[x_1(c), x_2(c)]$. Plotting $f_c(x)$ against $y = \operatorname{fl}(g(\hat{x}))$ reveals piecewise-constant plateaus separated by discrete jumps of size $\ulp(y)$, directly exposing exact preservation intervals, intermediate quantization steps, and the terminal drop to zero at $x \ge x_2(c)$.
 
-For a selected increment, the function
-\begin{equation}
- f_c(y)=\operatorname{fl}\left(
- \operatorname{fl}(y+c)-y
- \right)
+\subsection{Absorption map and six-regime classification}
+
+Absorption maps extend the staircase analysis across the two-dimensional parameter plane $(x,c)$ and into three-dimensional topographical surfaces. Let $q = \hat{c}/\ulp(y)$ denote the normalized increment ratio relative to the local grid spacing. Every evaluated pair $(x,c)$ is partitioned into six mutually exclusive rounding regimes:
+\begin{equation}\label{eq:six-regimes}
+\mathcal{S}(x,c) =
+\begin{cases}
+\text{Preserved}, & \text{if } f_c(x) = \hat{c}, \\
+\text{Absorbed}, & \text{if } f_c(x) = 0 \quad (\hat{c} \neq 0), \\
+\text{Tie up}, & \text{if } \left|q - \lfloor q \rfloor - \tfrac{1}{2}\right| = 0 \text{ and } f_c(x) > \hat{c}, \\
+\text{Tie down}, & \text{if } \left|q - \lfloor q \rfloor - \tfrac{1}{2}\right| = 0 \text{ and } 0 < f_c(x) < \hat{c}, \\
+\text{Rounded up}, & \text{if } \left|q - \lfloor q \rfloor - \tfrac{1}{2}\right| \neq 0 \text{ and } f_c(x) > \hat{c}, \\
+\text{Rounded down}, & \text{if } \left|q - \lfloor q \rfloor - \tfrac{1}{2}\right| \neq 0 \text{ and } 0 < f_c(x) < \hat{c}.
+\end{cases}
 \end{equation}
-is evaluated over a range of input values. The resulting values are plotted against $y$ to reveal the discrete transitions induced by floating-point rounding.
+Figure~\ref{fig:six-regimes-schema} illustrates the geometric placement of $q$ on the local $\ulp(y)$ grid for each of the six states. Because $q$ is an exact dyadic rational whenever $\hat{c}$ is finite, the midpoint predicate $|q - \lfloor q \rfloor - 0.5| = 0$ is evaluated without floating-point fuzziness (using a strict tolerance $\text{atol} = 10^{-12}$ only to guard against non-dyadic division artifacts).
 
-The staircase representation makes it possible to identify intervals over which the computed increment remains constant, transitions between representable outcomes, and regions in which the increment is preserved, modified, or absorbed. Where appropriate, the local floating-point spacing is also considered to relate the observed transitions to the theoretical rounding grid.
-
-\subsection{Absorption map analysis}
-
-Absorption maps extend the staircase analysis by considering multiple values of $x$ and $c$ simultaneously. For each pair, the computation is performed using the prescribed operation order, and the resulting increment is classified according to its relationship with the intended value.
-
-The maps represent the classification over a two-dimensional parameter space, with $x$ and $c$ as the independent variables. The classification distinguishes complete absorption, exact preservation, and nonzero rounding deviations. Where relevant, tie cases are represented separately to distinguish the two possible directions of rounding.
-
-The resulting maps provide a global view of the regions in which each rounding behavior occurs. They also allow the boundaries between different states to be compared across increment families and floating-point precisions.
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=\textwidth]{figs/method/six_regimes_schema.pdf}
+ \caption{Geometric partition of the six rounding regimes on the local grid $q = \hat{c}/\ulp(y)$. Midpoint ties ($q = n + \frac{1}{2}$) occur exclusively on the first active binade $E_1 + 1 = \nu + p$ and alternate between \emph{Tie up} and \emph{Tie down} according to the parity of the candidate significand.}
+ \label{fig:six-regimes-schema}
+\end{figure}
 
 \subsection{Rounding error analysis}
 
-The rounding error experiments quantify the difference between the computed increment and the intended value. The analysis uses absolute, relative, and ULP-scaled errors, as defined in Section~3.2.
-
-These measures are evaluated over the selected input ranges and are visualized as functions or parameter maps. The absolute error describes the numerical deviation, while the relative error highlights cases in which a small absolute deviation becomes significant compared with the intended increment. The ULP-scaled error relates the deviation to the local spacing of the floating-point format.
-
-Together, these representations help distinguish errors associated with the initial storage of $c$ from those arising during the addition and subtraction sequence. They also provide a basis for comparing increments of different magnitudes.
+Deviation magnitudes are quantified across $(x,c)$ using Equations~\eqref{eq:err-abs}--\eqref{eq:err-ulp}. In particular, logarithmic relative error surfaces $\log_{10}|e_{\mathrm{rel}}(x,c)|$ reveal the exponential onset of quantization error across $[x_1(c), x_2(c)]$, while ULP-scaled surfaces $e_{\mathrm{ULP}}(x,c)$ expose the bounded $[-0.5, +0.5]\,\ulp(y)$ sawtooth oscillation prior to absorption.
 
 \subsection{Tie-breaking analysis}
 
-The tie-breaking experiments focus on cases in which the exact result of the addition lies halfway between two adjacent representable floating-point numbers. Under round-to-nearest, ties-to-even, the selected result depends on the parity of the least significant bit of the candidate significand.
-
-The experiments identify these midpoint cases and compare the rounded result with the two neighboring representable values. This analysis is used to distinguish ties rounded downward from ties rounded upward and to investigate how the significand parity affects the observed rounding pattern.
+Tie-breaking probes isolate points where $y + \hat{c}$ falls at an exact midpoint between two adjacent floating-point numbers. By inspecting the least significant bit of the rounded significand, the analysis verifies RNE parity alternation between downward and upward ties across consecutive ULP steps within a binade.
 
 \subsection{Precision comparison}
 
-The same types of experiments are performed using binary32 and binary64 arithmetic. The comparison investigates how the available significand precision changes the local floating-point spacing and, consequently, the locations of absorption thresholds, staircase transitions, and rounding deviations.
-
-The results are compared using equivalent increment families and compatible input ranges. This makes it possible to identify which observed behaviors are associated with the structure of the increment and which are affected by the precision of the arithmetic.
+Every experiment is executed in both \texttt{binary32} ($p=24$) and \texttt{binary64} ($p=53$) over homologous parameter ranges scaled by $2^{(53-24)/10} = 2^{2.9} \approx 7.464$. Comparing the resulting maps confirms that the topological structure of the transition window $L = k - \nu + 2$ is invariant under precision changes, shifting rigidly by $29$ binades.
 
 \section{Computational implementation and figure generation}
 
-The computational experiments are implemented in Python using NumPy for floating-point arithmetic and Matplotlib for static visualizations. The numerical operations explicitly preserve the selected precision, avoiding unintended conversions between binary32 and binary64.
+The experimental software stack is implemented in Python using NumPy for IEEE-754 array arithmetic, Matplotlib for publication-grade vector graphics, and Plotly for interactive three-dimensional WebGL inspection. As shown in Figure~\ref{fig:reproduction-architecture}, the codebase separates reusable numerical kernels and styling rules (\code{src/report/*.py} and \code{src/paper\_style.py}) from family-specific experimental notebooks.
 
-The experiments are organized into separate computational notebooks according to the increment families defined in Section~3.3. Each notebook follows the same general analytical sequence: stored representation, rounding staircases, absorption maps, rounding errors, and tie behavior. The precision comparison is performed where the corresponding experiment requires it.
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=\textwidth]{figs/method/reproduction_architecture.pdf}
+ \caption{Three-tier modular architecture separating parameterized family notebooks, reusable IEEE-754 numerical and plotting modules, and exported static/interactive research artifacts.}
+ \label{fig:reproduction-architecture}
+\end{figure}
 
-Reusable numerical and visualization routines are maintained separately from the notebooks. This separation allows the same computational procedures to be applied to different increment families while keeping the experimental parameters and analysis specific to each notebook. It also reduces duplicated code and supports consistent figure generation.
-
-The supplied research materials include four Plotly HTML exports, corresponding to the power-of-two map, continuous curves, odd-integer curves, and odd-reciprocal curves. These visualizations serve as references for the reproduction and extension of the original experiments. Additional figures investigate the ULP staircase, precision comparison, odd-integer error map, and normalized rounding patterns described in the research manuscript.
-
-The original interactive HTML files are not directly embedded in the PDF. Instead, the report uses static figures with English axes and captions, since the original interface labels and tooltips are in Portuguese and interactive JavaScript is not portable in a conventional LaTeX PDF.
+This separation guarantees that identical classification rules, ULP calculations, and color encodings are applied across all increment families. While interactive HTML/WebGL surfaces are generated during exploratory analysis and archived with the source code, the PDF manuscript embeds static vector PDF figures with standardized English typography and axes for archival portability.
 
 \section{Reproducibility and evidential status}
 
-The principal inputs to the reproduction process are the supplied eight-page research manuscript, its 42-page book-length draft, the seven-page preliminary report, the original \code{ulp.ipynb} notebook, four Plotly HTML exports, and the associated source-code archive.
+The reproduction package integrates the primary research manuscript, the extended analytical draft, the preliminary technical report, the reference notebook \code{ulp.ipynb}, four archival Plotly HTML exports, and the modular Python codebase.
 
-The preliminary report investigates $c=2^{-k}$, $k=1,\ldots,20$, together with odd integer increments and reciprocals of odd denominators. The manuscript and book draft extend these investigations to a systematic precision-dependent model.
+To ensure strict determinism, stochastic sampling in the large-scale validation suite uses the explicit generator \code{numpy.random.default\_rng(42)}. That suite evaluates \textbf{1,611 increments per precision} ($1{,}001$ odd integers in $[1, 2{,}001]$, $300$ dyadic fractions, and $310$ non-dyadic inputs), sampling $1{,}500$ to $4{,}000$ values of $x$ per active binade and grouping outcomes by the realized exponent of $y = \operatorname{fl}(x^{10})$.
 
-The supplied validation code specifies three types of $c$, for each of binary64 and binary32: 1,001 odd integers from $1$ to $2,001$; 300 generated dyadic fractions; and 310 non-dyadic inputs consisting of ten named constants or fractions and 300 sampled real inputs. These categories total \textbf{1,611 increments per precision}. The stated random generator is \code{numpy.random.default_rng(42)}. The code samples 1,500--4,000 values of $x$ per relevant binade, computes $y=x^{10}$, stores $y$ once, and evaluates $(y+c)-y$. Results are grouped using the actual exponent of the computed $y$, with samples for which $y+c$ crosses a binade border handled separately.
+In addition, a self-contained deterministic enumeration was independently executed and verified for this report: $x \in \{2, 3, \ldots, 40\}$ ($39$ integers) crossed with $c = 2^{-k}$ for $k \in \{1, 2, \ldots, 20\}$ ($20$ powers of two) in \texttt{binary64}, yielding $780$ exact evaluations classified into \emph{Preserved}, \emph{Absorbed}, \emph{Tie down}, and \emph{Tie up}. The resulting regime counts match the reference report identically and are summarized in Table~\ref{tab:powercount}.
 
-A smaller deterministic check was independently executed during report preparation. In this experiment, $x$ takes the 39 integers from $2$ through $40$, while $k$ takes the 20 integers from $1$ through $20$, with $c=2^{-k}$ and binary64 arithmetic. The 780 results are classified as preserved, absorbed, tied downward, or tied upward. The resulting counts match the supplied preliminary report and are given in Table~\ref{tab:powercount}.
-
-The figures and the 780-case enumeration were regenerated locally. The 1,611-per-precision validation outcome, large-scale binade-border frequencies, and the original source tables are reported from the supplied study and were \emph{not} rerun at their full sample sizes in this document. This distinction is important because the relevant conditions concern rounding behavior at extremely sparse boundary points. Source scripts and computational notebooks are included in the accompanying materials to support the verification of the reproduced experiments and the extension of the analysis to additional increment families and parameter ranges.
+Finally, we maintain an explicit evidential boundary between locally regenerated artifacts and archival benchmark totals: all figures, six-regime maps, three-dimensional error surfaces, and the $780$-case deterministic enumeration were regenerated directly from the accompanying scripts, whereas the $1{,}611$-increment large-scale validation counts and full binade-border frequency tables are reported from the primary study archive without re-executing multi-million-sample sweeps during document compilation. All scripts and notebooks are provided to enable full independent replication.
