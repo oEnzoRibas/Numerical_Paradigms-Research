@@ -12,7 +12,9 @@ across all six increment families defined in Chapter~\ref{ch:method}. Throughout
 
 The baseline family consists of pure powers of two, $c = 2^{-k} \in \mathcal{C}_2$. Because $\nu = \lambda = -k$, the transition window collapses to its theoretical minimum width of a single active tie binade ($L = 1$ in bit-length terms, located at $E = -k + p - 1$). Consequently, only three discrete outcomes arise under IEEE-754 RNE arithmetic: exact preservation ($f_c(x) = c$) when $\ulp(y) \le c$, complete absorption ($f_c(x) = 0$) when $\ulp(y) > 2c$, and exact midpoint ties ($\ulp(y) = 2c$, or $q = \tfrac{1}{2}$) resolving to either $0$ or $2c$ according to the least significant bit of $y$.
 
-\begin{table}[htbp]
+Table~\ref{tab:powercount} reports the exact enumeration over the $39 \times 20 = 780$ integer grid. Nearly half of the samples ($48.59\%$) lie in the preserved region and $47.56\%$ are completely absorbed, while the remaining $30$ samples ($3.85\%$) fall precisely on the midpoint tie boundary $q = \tfrac{1}{2}$. Of these $30$ ties, $28$ possess an even significand in $y$ and round downward to $0$, whereas $2$ possess an odd significand and round upward to $2c$, yielding a local relative error of $+100\%$ ($e_{\mathrm{rel}} = +1$).
+
+\begin{table}[H]
  \centering
  \caption{Deterministic classification of $780$ \texttt{binary64} evaluations with $x \in \{2,\ldots,40\}$ and $c = 2^{-k}$ for $k \in \{1,\ldots,20\}$. Counts were independently regenerated and match the reference archive.}
  \label{tab:powercount}
@@ -31,20 +33,29 @@ The baseline family consists of pure powers of two, $c = 2^{-k} \in \mathcal{C}_
  \end{tabular}
 \end{table}
 
-Table~\ref{tab:powercount} reports the exact enumeration over the $39 \times 20 = 780$ integer grid. Nearly half of the samples ($48.59\%$) lie in the preserved region and $47.56\%$ are completely absorbed, while the remaining $30$ samples ($3.85\%$) fall precisely on the midpoint tie boundary $q = \tfrac{1}{2}$. Of these $30$ ties, $28$ possess an even significand in $y$ and round downward to $0$, whereas $2$ possess an odd significand and round upward to $2c$, yielding a local relative error of $+100\%$ ($e_{\mathrm{rel}} = +1$).
+Figure~\ref{fig:powmap} displays the global parameter-space topography for $\mathcal{C}_2$, confirming the absence of non-tie intermediate quantization states (\emph{Rounded up} or \emph{Rounded down}).
 
-\begin{figure}[htbp]
+\begin{figure}[H]
  \centering
- \includegraphics[width=0.96\textwidth]{figs/families/powers_of_two/figs/absorption_maps/rounding_map_powers_of_two.pdf}
+ \includegraphics[width=0.95\textwidth]{figs/families/powers_of_two/figs/absorption_maps/rounding_map_powers_of_two.pdf}
  \caption{Six-regime rounding map for $\mathcal{C}_2$ ($c = 2^{-k}$) in \texttt{binary64}. Because $v_2(c) = \lfloor \log_2 c \rfloor$, the transition zone between exact preservation and complete absorption reduces to a single parity-sensitive tie band.}
  \label{fig:powmap}
 \end{figure}
 
-Figure~\ref{fig:powmap} displays the global parameter-space topography for $\mathcal{C}_2$, confirming the absence of non-tie intermediate quantization states (\emph{Rounded up} or \emph{Rounded down}). Across continuous input grids (Figure~\ref{fig:powcurves}), varying $x$ sweeps through consecutive significands within the active tie binade, causing $f_c(x)$ to oscillate between $0$ and $2c$ before collapsing permanently to zero. For $c = 2^{-1}$, this parity-sensitive binade spans $36.76 \le x < 39.40$; for $c = 2^{-10}$, it shifts downward to $19.70 \le x < 21.11$.
+Figure~\ref{fig:powlocalgrid} resolves the local ULP-grid projection $q = \hat{c}/\ulp(y)$ for $\mathcal{C}_2$, showing that every sample lands either on an exact power-of-two grid node, on the parity-sensitive midpoint $q = \tfrac{1}{2}$, or inside the absorption domain.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
  \centering
- \includegraphics[width=0.96\textwidth]{figs/families/powers_of_two/figs/fraction_behavior/fraction_computed_response_powers_of_two.pdf}
+ \includegraphics[width=0.95\textwidth]{figs/families/powers_of_two/figs/local_grid/local_grid_powers_of_two.pdf}
+ \caption{Local ULP-grid projection $q = \hat{c}/\ulp(y)$ for $\mathcal{C}_2$, confirming that every sample lands either on an exact integer grid node ($q \in \{2^k\}$), on the parity-sensitive midpoint ($q = \tfrac{1}{2}$), or strictly inside the absorption region ($q \le \tfrac{1}{4}$).}
+ \label{fig:powlocalgrid}
+\end{figure}
+
+Across continuous input grids (Figure~\ref{fig:powcurves}), varying $x$ sweeps through consecutive significands within the active tie binade, causing $f_c(x)$ to oscillate between $0$ and $2c$ before collapsing permanently to zero. For $c = 2^{-1}$, this parity-sensitive binade spans $36.76 \le x < 39.40$; for $c = 2^{-10}$, it shifts downward to $19.70 \le x < 21.11$.
+
+\begin{figure}[H]
+ \centering
+ \includegraphics[width=0.95\textwidth]{figs/families/powers_of_two/figs/fraction_behavior/fraction_computed_response_powers_of_two.pdf}
  \caption{Computed response $f_c(x)$ and transition staircases for representative power-of-two increments ($c = 2^{-1}, 2^{-3}, 2^{-6}, 2^{-10}$) in \texttt{binary64}. Shaded regions mark the parity-sensitive tie binade where $q = \tfrac{1}{2}$.}
  \label{fig:powcurves}
 \end{figure}
@@ -53,9 +64,9 @@ Figure~\ref{fig:powmap} displays the global parameter-space topography for $\mat
 \section{Odd integer increments ($\mathcal{C}_{\mathrm{odd}}$)}\label{sec:res-odd}
 % ==============================================================================
 
-Every representable positive odd integer $c \in \mathcal{C}_{\mathrm{odd}}$ satisfies $c \equiv 1 \pmod 2$, which fixes its two-adic valuation at $\nu(c) = 0$. Consequently, excluding binade-border crossings, the onset of quantization error depends solely on the significand precision $p$ and is invariant across all odd increments: the first affected binade is $E_1 + 1 = p$, corresponding to $x_1 \approx 39.40$ in \texttt{binary64} ($p=53$) and $x_1 \approx 5.28$ in \texttt{binary32} ($p=24$). By contrast, the complete-absorption threshold $x_2(c)$ grows with the leading exponent $\lambda = \lfloor \log_2 c \rfloor$, expanding the transition window to $L = \lambda + 1$ active binades.
+Every representable positive odd integer $c \in \mathcal{C}_{\mathrm{odd}}$ satisfies $c \equiv 1 \pmod 2$, which fixes its two-adic valuation at $\nu(c) = 0$. Consequently, excluding binade-border crossings, the onset of quantization error depends solely on the significand precision $p$ and is invariant across all odd increments: the first affected binade is $E_1 + 1 = p$, corresponding to $x_1 \approx 39.40$ in \texttt{binary64} ($p=53$) and $x_1 \approx 5.28$ in \texttt{binary32} ($p=24$). By contrast, the complete-absorption threshold $x_2(c)$ grows with the leading exponent $\lambda = \lfloor \log_2 c \rfloor$, expanding the transition window to $L = \lambda + 1$ active binades, as summarized in Table~\ref{tab:oddthreshold}.
 
-\begin{table}[htbp]
+\begin{table}[H]
  \centering
  \caption{Theoretical onset ($x_1$), complete-absorption boundary ($x_2$), and transition window width ($L$, in binades) for selected positive odd integers in \texttt{binary64}.}
  \label{tab:oddthreshold}
@@ -75,18 +86,27 @@ Every representable positive odd integer $c \in \mathcal{C}_{\mathrm{odd}}$ sati
  \end{tabular}
 \end{table}
 
-As summarized in Table~\ref{tab:oddthreshold}, at the first affected binade ($E = 53$ in \texttt{binary64}), $\ulp(y) = 2$ and every odd integer satisfies $q = c/2 = n + \tfrac{1}{2}$, forcing a half-ULP tie that resolves to $c - 1$ or $c + 1$. Across subsequent interior binades ($\ulp(y) = 4, 8, 16, \ldots$), low-order bits of $c$ are progressively truncated or rounded upward, producing non-monotonic staircases in $f_c(x)$ (Figure~\ref{fig:oddcurves}).
+At the first affected binade ($E = 53$ in \texttt{binary64}), $\ulp(y) = 2$ and every odd integer satisfies $q = c/2 = n + \tfrac{1}{2}$, forcing a half-ULP tie that resolves to $c - 1$ or $c + 1$ (Figure~\ref{fig:oddlocalgrid}).
 
-\begin{figure}[htbp]
+\begin{figure}[H]
  \centering
- \includegraphics[width=0.96\textwidth]{figs/families/odds/figs/ulp_staircase/ulp_staircase_odds.pdf}
+ \includegraphics[width=0.95\textwidth]{figs/families/odds/figs/local_grid/local_grid_odds.pdf}
+ \caption{Local ULP-grid distribution $q = \hat{c}/\ulp(y)$ for odd integers $\mathcal{C}_{\mathrm{odd}}$, illustrating the universal half-integer alignment $q = n + \tfrac{1}{2}$ at the onset binade ($E = 53$) followed by dyadic rational subdivisions.}
+ \label{fig:oddlocalgrid}
+\end{figure}
+
+Across subsequent interior binades ($\ulp(y) = 4, 8, 16, \ldots$), low-order bits of $c$ are progressively truncated or rounded upward, producing non-monotonic staircases in $f_c(x)$ (Figure~\ref{fig:oddcurves}).
+
+\begin{figure}[H]
+ \centering
+ \includegraphics[width=0.95\textwidth]{figs/families/odds/figs/ulp_staircase/ulp_staircase_odds.pdf}
  \caption{Discrete quantization staircases for odd-integer increments ($c = 3, 5, 11, 21$) in \texttt{binary64}. Dashed horizontal lines indicate the exact increment $c$, while vertical markers denote the predicted complete-absorption boundaries $x_2(c)$.}
  \label{fig:oddcurves}
 \end{figure}
 
 The case $c = 101$ ($1100101_2$, $\lambda = 6$) exemplifies this non-monotonic behavior across its seven active binades (Table~\ref{tab:odd101}). When $\ulp(y) = 64$ ($E = 58$), $y + 101$ rounds to the nearest multiple of $64$, recovering $f_{101}(x) = 128$. Although this deviation remains strictly within the half-ULP bound ($e_{\mathrm{ULP}} = +27/64 \approx +0.422$), it induces a $+26.73\%$ relative amplification of the increment immediately prior to complete absorption at $E \ge 60$ ($\ulp(y) \ge 256$).
 
-\begin{table}[htbp]
+\begin{table}[H]
  \centering
  \caption{Binade-by-binade analytical and empirical values for $c = 101$ in \texttt{binary64}. At $E = 53$, RNE tie-breaking yields two parity-dependent outcomes.}
  \label{tab:odd101}
@@ -109,18 +129,20 @@ The case $c = 101$ ($1100101_2$, $\lambda = 6$) exemplifies this non-monotonic b
  \end{tabular}
 \end{table}
 
-Figure~\ref{fig:oddheatmap} aggregates the relative error landscape across odd integers $c \in \{1, 3, \ldots, 255\}$. The vertical left edge at $x_1 \approx 39.40$ confirms the universal $\nu = 0$ onset, while the horizontal plateaus along the right frontier trace the logarithmic staircase $x_2(c) = 2^{(\lfloor \log_2 c \rfloor + p + 1)/10}$. Figure~\ref{fig:oddsawtooth} further resolves the local ULP-scaled error $e_{\mathrm{ULP}}(x,c)$ inside the transition window, revealing the bounded $[-0.5, +0.5]\,\ulp(y)$ sawtooth oscillation before the final collapse to $-c/\ulp(y)$.
+Figure~\ref{fig:oddheatmap} aggregates the relative error landscape across odd integers $c \in \{1, 3, \ldots, 255\}$. The vertical left edge at $x_1 \approx 39.40$ confirms the universal $\nu = 0$ onset, while the horizontal plateaus along the right frontier trace the logarithmic staircase $x_2(c) = 2^{(\lfloor \log_2 c \rfloor + p + 1)/10}$.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
  \centering
- \includegraphics[width=0.96\textwidth]{figs/families/odds/figs/relative_error_heatmap/rel_error_heatmap_odds.pdf}
+ \includegraphics[width=0.95\textwidth]{figs/families/odds/figs/relative_error_heatmap/rel_error_heatmap_odds.pdf}
  \caption{Logarithmic relative error heatmap $\log_{10}|e_{\mathrm{rel}}(x,c)|$ for odd integers $c \in \{1,\ldots,255\}$ in \texttt{binary64}. The solid curve overlays the theoretical absorption boundary $x_2(c)$ without empirical fitting.}
  \label{fig:oddheatmap}
 \end{figure}
 
-\begin{figure}[htbp]
+Figure~\ref{fig:oddsawtooth} further resolves the local ULP-scaled error $e_{\mathrm{ULP}}(x,c)$ inside the transition window, revealing the bounded $[-0.5, +0.5]\,\ulp(y)$ sawtooth oscillation before the final collapse to $-c/\ulp(y)$.
+
+\begin{figure}[H]
  \centering
- \includegraphics[width=0.96\textwidth]{figs/families/odds/figs/sawtooth_analysis/ulp_sawtooth_odds.pdf}
+ \includegraphics[width=0.95\textwidth]{figs/families/odds/figs/sawtooth_analysis/ulp_sawtooth_odds.pdf}
  \caption{Signed ULP-scaled error $e_{\mathrm{ULP}}(x,c) = (f_c(x)-c)/\ulp(y)$ across consecutive binades for $\mathcal{C}_{\mathrm{odd}}$, illustrating the bounded $[-0.5, +0.5]$ RNE quantization sawtooth prior to absorption.}
  \label{fig:oddsawtooth}
 \end{figure}
@@ -136,7 +158,7 @@ Composite even integers $c = m \cdot 2^\nu \in \mathcal{C}_{\mathrm{even}}$ ($m 
 \end{equation}
 Table~\ref{tab:eventhreshold} illustrates how two-adic divisibility governs both the onset $x_1(c)$ and the effective window width $L = \operatorname{bitlength}(m) = \lambda - \nu + 1$.
 
-\begin{table}[htbp]
+\begin{table}[H]
  \centering
  \caption{Two-adic decomposition ($c = m \cdot 2^\nu$), active binade width ($L = \operatorname{bitlength}(m)$), onset ($x_1$), and complete-absorption threshold ($x_2$) for representative composite even integers in \texttt{binary64}.}
  \label{tab:eventhreshold}
@@ -155,18 +177,29 @@ Table~\ref{tab:eventhreshold} illustrates how two-adic divisibility governs both
  \end{tabular}
 \end{table}
 
-As shown in Figure~\ref{fig:evenmap}, sweeping across consecutive composite even integers produces a fractal two-adic comb along the left boundary $x_1(c)$: increments singly divisible by $2$ ($\nu = 1$) recede by one binade ($x_1 \approx 42.22$), multiples of $4$ ($\nu = 2$) recede by two binades ($x_1 \approx 45.25$), and multiples of $8$ ($\nu = 3$) recede by three binades ($x_1 \approx 48.50$). Figure~\ref{fig:evenheatmap} displays the corresponding relative error distribution, confirming that the internal quantization plateaus depend exclusively on the odd core $m$.
+As shown in Figure~\ref{fig:evenmap}, sweeping across consecutive composite even integers produces a fractal two-adic comb along the left boundary $x_1(c)$: increments singly divisible by $2$ ($\nu = 1$) recede by one binade ($x_1 \approx 42.22$), multiples of $4$ ($\nu = 2$) recede by two binades ($x_1 \approx 45.25$), and multiples of $8$ ($\nu = 3$) recede by three binades ($x_1 \approx 48.50$).
 
-\begin{figure}[htbp]
+\begin{figure}[H]
  \centering
- \includegraphics[width=0.96\textwidth]{figs/families/evens_non_pow2/figs/absorption_maps/rounding_map_evens_non_pow2.pdf}
+ \includegraphics[width=0.95\textwidth]{figs/families/evens_non_pow2/figs/absorption_maps/rounding_map_evens_non_pow2.pdf}
  \caption{Six-regime rounding map for composite even integers $\mathcal{C}_{\mathrm{even}}$ in \texttt{binary64}. Factors of $2^\nu$ carve a characteristic two-adic comb along the left onset boundary $x_1(c)$, shifting precision loss rightward whenever $2^\nu \mid c$.}
  \label{fig:evenmap}
 \end{figure}
 
-\begin{figure}[htbp]
+Figure~\ref{fig:evenlocalgrid} illustrates this mechanism on the normalized local ULP grid: factors of $2^\nu$ keep $q = \hat{c}/\ulp(y) \in \mathbb{N}$ across the first $\nu$ binades above $p$, delaying entry into the half-integer tie state $q = m/2$.
+
+\begin{figure}[H]
  \centering
- \includegraphics[width=0.96\textwidth]{figs/families/evens_non_pow2/figs/relative_error_heatmap/rel_error_heatmap_evens_non_pow2.pdf}
+ \includegraphics[width=0.95\textwidth]{figs/families/evens_non_pow2/figs/local_grid/local_grid_evens_non_pow2.pdf}
+ \caption{Local ULP-grid projection $q = \hat{c}/\ulp(y)$ for composite even integers $\mathcal{C}_{\mathrm{even}}$ ($c = m \cdot 2^\nu$). Factors of $2^\nu$ keep $q \in \mathbb{N}$ across the first $\nu$ binades above $p$, delaying entry into the half-integer tie state $q = m/2$.}
+ \label{fig:evenlocalgrid}
+\end{figure}
+
+Figure~\ref{fig:evenheatmap} displays the corresponding relative error distribution, confirming that the internal quantization plateaus depend exclusively on the odd core $m$.
+
+\begin{figure}[H]
+ \centering
+ \includegraphics[width=0.95\textwidth]{figs/families/evens_non_pow2/figs/relative_error_heatmap/rel_error_heatmap_evens_non_pow2.pdf}
  \caption{Logarithmic relative error heatmap $\log_{10}|e_{\mathrm{rel}}(x,c)|$ for $\mathcal{C}_{\mathrm{even}}$ in \texttt{binary64}, highlighting how higher two-adic valuations delay quantization onset without altering the odd-core error amplitude.}
  \label{fig:evenheatmap}
 \end{figure}
@@ -175,9 +208,9 @@ As shown in Figure~\ref{fig:evenmap}, sweeping across consecutive composite even
 \section{Multiples of three ($\mathcal{C}_3$) and scale invariance}\label{sec:res-c3}
 % ==============================================================================
 
-The multiples-of-three family $\mathcal{C}_3 = \{3n : n > 0\}$ provides a controlled test of floating-point scale invariance when holding the odd factor fixed at $m = 3 = 11_2$ ($\operatorname{bitlength}(3) = 2$) while varying the binary scale $n = 2^\nu$ across positive and negative exponents $\nu \in \mathbb{Z}$.
+The multiples-of-three family $\mathcal{C}_3 = \{3n : n > 0\}$ provides a controlled test of floating-point scale invariance when holding the odd factor fixed at $m = 3 = 11_2$ ($\operatorname{bitlength}(3) = 2$) while varying the binary scale $n = 2^\nu$ across positive and negative exponents $\nu \in \mathbb{Z}$. Table~\ref{tab:c3scale} and Figure~\ref{fig:c3windows} verify exact multiplicative scale invariance: translating $\nu$ shifts both thresholds rigidly by $2^{\nu/10}$ while preserving the ratio $x_2(c)/x_1(c) = 2^{L/10} = 2^{0.2} \approx 1.1487$.
 
-\begin{table}[htbp]
+\begin{table}[H]
  \centering
  \caption{Scale-invariant transition intervals for $c = 3 \cdot 2^\nu \in \mathcal{C}_3$ in \texttt{binary64}. Across every binary scale $\nu$, the active quantization window maintains a constant width of $L = 2$ binades.}
  \label{tab:c3scale}
@@ -196,18 +229,27 @@ The multiples-of-three family $\mathcal{C}_3 = \{3n : n > 0\}$ provides a contro
  \end{tabular}
 \end{table}
 
-Table~\ref{tab:c3scale} and Figure~\ref{fig:c3windows} verify exact multiplicative scale invariance: translating $\nu$ shifts both thresholds rigidly by $2^{\nu/10}$ while preserving the ratio $x_2(c)/x_1(c) = 2^{L/10} = 2^{0.2} \approx 1.1487$. Within every two-binade transition window (Figure~\ref{fig:c3staircase}), $f_c(x)$ executes the exact same two-step sequence: first, a parity-sensitive tie binade where $q = 1.5$ (resolving to $2 \cdot 2^\nu$ or $4 \cdot 2^\nu$, i.e., $\pm 33.3\%$ error), followed by a single rounded-up binade where $q = 0.75$ (snapping to $4 \cdot 2^\nu$, $+33.3\%$ error) before complete absorption at $q = 0.375$.
-
-\begin{figure}[htbp]
+\begin{figure}[H]
  \centering
- \includegraphics[width=0.96\textwidth]{figs/families/multiples_of_three/figs/transition_windows/transition_windows_multiples_of_three.pdf}
+ \includegraphics[width=0.95\textwidth]{figs/families/multiples_of_three/figs/transition_windows/transition_windows_multiples_of_three.pdf}
  \caption{Transition windows $[x_1(c), x_2(c)]$ across scaled multiples of three $c = 3 \cdot 2^\nu \in \mathcal{C}_3$ in \texttt{binary64}, demonstrating constant two-binade width ($L = 2$) under rigid logarithmic translation.}
  \label{fig:c3windows}
 \end{figure}
 
-\begin{figure}[htbp]
+Within every two-binade transition window (Figure~\ref{fig:c3localgrid}), $f_c(x)$ traverses the exact same normalized grid coordinates ($q = 1.5 \to 0.75 \to 0.375$), executing an identical two-step sequence: first, a parity-sensitive tie binade where $q = 1.5$ (resolving to $2 \cdot 2^\nu$ or $4 \cdot 2^\nu$, i.e., $\pm 33.3\%$ error), followed by a single rounded-up binade where $q = 0.75$ (snapping to $4 \cdot 2^\nu$, $+33.3\%$ error) before complete absorption.
+
+\begin{figure}[H]
  \centering
- \includegraphics[width=0.96\textwidth]{figs/families/multiples_of_three/figs/ulp_staircase/ulp_staircase_multiples_of_three.pdf}
+ \includegraphics[width=0.95\textwidth]{figs/families/multiples_of_three/figs/local_grid/local_grid_multiples_of_three.pdf}
+ \caption{Local ULP-grid projection $q = \hat{c}/\ulp(y)$ for $\mathcal{C}_3$ ($c = 3 \cdot 2^\nu$), verifying that every binary scale $\nu$ traverses the exact same normalized grid coordinates ($q = 1.5 \to 0.75 \to 0.375$).}
+ \label{fig:c3localgrid}
+\end{figure}
+
+Figure~\ref{fig:c3staircase} displays the resulting self-similar quantization staircases across different exponent scales $\nu$.
+
+\begin{figure}[H]
+ \centering
+ \includegraphics[width=0.95\textwidth]{figs/families/multiples_of_three/figs/ulp_staircase/ulp_staircase_multiples_of_three.pdf}
  \caption{Self-similar quantization staircases for $c = 3 \cdot 2^\nu \in \mathcal{C}_3$, confirming identical two-step tie and rounding transitions across different exponent scales.}
  \label{fig:c3staircase}
 \end{figure}
@@ -216,20 +258,29 @@ Table~\ref{tab:c3scale} and Figure~\ref{fig:c3windows} verify exact multiplicati
 \section{Dyadic fractional increments ($\mathcal{C}_{\mathrm{dyadic}}$)}\label{sec:res-dyadic}
 % ==============================================================================
 
-Dyadic fractional increments $c = m / 2^j = m \cdot 2^{-j} \in \mathcal{C}_{\mathrm{dyadic}}$ ($m$ odd, $j > 0$, $c < 1$) extend the two-adic scaling law to negative valuations $\nu = -j$. Provided $\operatorname{bitlength}(m) \le p$ and $-j \ge E_{\min}$, dyadic fractions possess an exact finite binary representation ($\hat{c} = c$), eliminating initial storage error ($\mathrm{R}_1$). Consequently, quantization onset shifts leftward by $j$ binades relative to $m$, while the active window width remains $L = \operatorname{bitlength}(m)$.
+Dyadic fractional increments $c = m / 2^j = m \cdot 2^{-j} \in \mathcal{C}_{\mathrm{dyadic}}$ ($m$ odd, $j > 0$, $c < 1$) extend the two-adic scaling law to negative valuations $\nu = -j$. Provided $\operatorname{bitlength}(m) \le p$ and $-j \ge E_{\min}$, dyadic fractions possess an exact finite binary representation ($\hat{c} = c$), eliminating initial storage error ($\mathrm{R}_1$). Consequently, quantization onset shifts leftward by $j$ binades relative to $m$, while the active window width remains $L = \operatorname{bitlength}(m)$, as shown in Figure~\ref{fig:dyadicmap}.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
  \centering
- \includegraphics[width=0.96\textwidth]{figs/families/dyadic/figs/absorption_maps/rounding_map_dyadic.pdf}
+ \includegraphics[width=0.95\textwidth]{figs/families/dyadic/figs/absorption_maps/rounding_map_dyadic.pdf}
  \caption{Six-regime rounding map for dyadic fractional increments $\mathcal{C}_{\mathrm{dyadic}}$ in \texttt{binary64}. Because $\hat{c} = c$ is exact, $f_c(x)$ remains completely error-free ($e_{\mathrm{rel}} = 0$) below $x_1(c) = 2^{(-j+p)/10}$ and transitions across exactly $\operatorname{bitlength}(m)$ binades.}
  \label{fig:dyadicmap}
 \end{figure}
 
-Figure~\ref{fig:dyadicmap} and Figure~\ref{fig:dyadicstaircase} illustrate this exact preservation below $x_1(c)$ followed by sharp, discrete quantization steps inside $[x_1(c), x_2(c))$. For instance, in \texttt{binary64}, $c = 3/4 = 3 \cdot 2^{-2}$ transitions over $[34.30, 39.40)$ ($L = 2$), whereas $c = 5/16 = 5 \cdot 2^{-4}$ transitions over $[29.86, 36.76)$ ($L = 3$). Because $\hat{c}$ has a short significand of length $L \ll p$, dyadic fractions exhibit wide regions of exact arithmetic before entering their compact transition window.
+Figure~\ref{fig:dyadiclocalgrid} confirms exact integer grid alignment below $x_1(c)$ followed by deterministic half-ULP tie crossings at $q = m/2$.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
  \centering
- \includegraphics[width=0.96\textwidth]{figs/families/dyadic/figs/ulp_staircase/ulp_staircase_dyadic.pdf}
+ \includegraphics[width=0.95\textwidth]{figs/families/dyadic/figs/local_grid/local_grid_dyadic.pdf}
+ \caption{Local ULP-grid projection $q = \hat{c}/\ulp(y)$ for dyadic fractional increments $\mathcal{C}_{\mathrm{dyadic}}$, showing exact integer grid alignment below $x_1(c)$ and deterministic half-ULP tie crossings at $q = m/2$.}
+ \label{fig:dyadiclocalgrid}
+\end{figure}
+
+Figure~\ref{fig:dyadicstaircase} illustrates the corresponding quantization staircases for representative dyadic fractions: in \texttt{binary64}, $c = 3/4 = 3 \cdot 2^{-2}$ transitions over $[34.30, 39.40)$ ($L = 2$), whereas $c = 5/16 = 5 \cdot 2^{-4}$ transitions over $[29.86, 36.76)$ ($L = 3$). Because $\hat{c}$ has a short significand of length $L \ll p$, dyadic fractions exhibit wide regions of exact arithmetic before entering their compact transition window.
+
+\begin{figure}[H]
+ \centering
+ \includegraphics[width=0.95\textwidth]{figs/families/dyadic/figs/ulp_staircase/ulp_staircase_dyadic.pdf}
  \caption{Quantization staircases for representative dyadic fractions in \texttt{binary64}, showing flat exact plateaus ($f_c(x) = c$) prior to $x_1(c)$ and finite-step collapse to zero at $x_2(c)$.}
  \label{fig:dyadicstaircase}
 \end{figure}
@@ -238,9 +289,9 @@ Figure~\ref{fig:dyadicmap} and Figure~\ref{fig:dyadicstaircase} illustrate this 
 \section{Non-dyadic fractional increments ($\mathcal{C}_{\mathrm{non\text{-}dyadic}}$)}\label{sec:res-nondyadic}
 % ==============================================================================
 
-Unlike dyadic rationals, non-dyadic inputs such as decimal $0.1$ and rational $1/3$ belong to $\mathcal{C}_{\mathrm{non\text{-}dyadic}}$ and undergo initial rounding ($\mathrm{R}_1$) upon conversion to binary floating-point. In \texttt{binary64}, $0.1$ is stored as $\hat{c} = 3602879701896397 \cdot 2^{-55}$ ($\nu = -55$, $\lambda = -4$, $L = 52$), whereas $1/3$ is stored with $\nu = -54$, $\lambda = -2$, and $L = 53$. Because nearly all $p$ significand bits of $\hat{c}$ are populated, quantization error begins accumulating as soon as $y$ exceeds $2^{\nu + p}$ ($x_1 \approx 0.87$ for $0.1$ and $x_1 \approx 0.93$ for $1/3$ in \texttt{binary64}), spanning more than fifty binades prior to absorption.
+Unlike dyadic rationals, non-dyadic inputs such as decimal $0.1$ and rational $1/3$ belong to $\mathcal{C}_{\mathrm{non\text{-}dyadic}}$ and undergo initial rounding ($\mathrm{R}_1$) upon conversion to binary floating-point. In \texttt{binary64}, $0.1$ is stored as $\hat{c} = 3602879701896397 \cdot 2^{-55}$ ($\nu = -55$, $\lambda = -4$, $L = 52$), whereas $1/3$ is stored with $\nu = -54$, $\lambda = -2$, and $L = 53$. Because nearly all $p$ significand bits of $\hat{c}$ are populated, quantization error begins accumulating as soon as $y$ exceeds $2^{\nu + p}$ ($x_1 \approx 0.87$ for $0.1$ and $x_1 \approx 0.93$ for $1/3$ in \texttt{binary64}), spanning more than fifty binades prior to absorption (Table~\ref{tab:fractions}).
 
-\begin{table}[htbp]
+\begin{table}[H]
  \centering
  \caption{Predicted onset ($x_1$), complete-absorption boundary ($x_2$), and transition width ($L$, in binades) for representative dyadic and non-dyadic fractional increments. Non-dyadic values ($0.1$ and $1/3$) reflect their stored binary representations $\hat{c} = \operatorname{fl}(c)$.}
  \label{tab:fractions}
@@ -260,25 +311,34 @@ Unlike dyadic rationals, non-dyadic inputs such as decimal $0.1$ and rational $1
  \end{tabular}
 \end{table}
 
-Figure~\ref{fig:fractions} illustrates the resulting logarithmic relative error heatmap across $\mathcal{C}_{\mathrm{non\text{-}dyadic}}$ in \texttt{binary64}. Rather than remaining flat until near absorption, non-dyadic increments exhibit an exponential staircase of relative error growth across the entire domain $x \in [1, 35]$. Moreover, because the trailing significand bits of $\hat{c}$ are irregular rather than exact half-ULP midpoints, exact midpoint ties vanish in $\mathcal{C}_{\mathrm{non\text{-}dyadic}}$.
+Figure~\ref{fig:fractions} illustrates the resulting logarithmic relative error heatmap across $\mathcal{C}_{\mathrm{non\text{-}dyadic}}$ in \texttt{binary64}. Rather than remaining flat until near absorption, non-dyadic increments exhibit an exponential staircase of relative error growth across the entire domain $x \in [1, 35]$.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
  \centering
- \includegraphics[width=0.96\textwidth]{figs/families/non_dyadic/figs/relative_error_heatmap/rel_error_heatmap_non_dyadic.pdf}
+ \includegraphics[width=0.95\textwidth]{figs/families/non_dyadic/figs/relative_error_heatmap/rel_error_heatmap_non_dyadic.pdf}
  \caption{Logarithmic relative error heatmap $\log_{10}|e_{\mathrm{rel}}(x,c)|$ for non-dyadic fractional increments in \texttt{binary64}. Dense significand bit patterns in $\mathcal{C}_{\mathrm{non\text{-}dyadic}}$ trigger early quantization long before the terminal absorption boundary.}
  \label{fig:fractions}
 \end{figure}
 
-\begin{figure}[htbp]
+As confirmed by the local ULP-grid projection in Figure~\ref{fig:nondyadiclocalgrid}, because the trailing significand bits of $\hat{c}$ are irregular rather than exact half-ULP midpoints, samples populate the continuous interval $q \in (0,1)$ without hitting exact midpoint ties.
+
+\begin{figure}[H]
  \centering
- \includegraphics[width=0.96\textwidth]{figs/families/non_dyadic/figs/fraction_behavior/fraction_computed_response_non_dyadic.pdf}
- \caption{Recovered increment trajectories $f_c(x)$ for non-dyadic fractional constants and reciprocals $c = 1/d$ in \texttt{binary64}. Dashed horizontal lines mark the stored increment $\hat{c} = \operatorname{fl}(c)$.}
- \label{fig:reciprocals}
+ \includegraphics[width=0.95\textwidth]{figs/families/non_dyadic/figs/local_grid/local_grid_non_dyadic.pdf}
+ \caption{Local ULP-grid projection $q = \hat{c}/\ulp(y)$ for non-dyadic fractional increments $\mathcal{C}_{\mathrm{non\text{-}dyadic}}$. Irregular trailing significand bits in $\hat{c}$ populate the continuous interval $q \in (0,1)$ without hitting exact midpoint ties.}
+ \label{fig:nondyadiclocalgrid}
 \end{figure}
 
 Figure~\ref{fig:reciprocals} and Table~\ref{tab:relerr} quantify this error progression for $c = 1/d$ and the stored representations of $0.1$ and $1/3$, measured relative to $\hat{c}$. At $x = 5$ ($y \approx 9.77 \times 10^6$), relative error is already of order $10^{-9}$; by $x = 20$ ($y \approx 1.02 \times 10^{13}$), it reaches $10^{-3}$; and at $x = 30$, it attains $+25.0\%$ for $\hat{c} \approx 0.1$ and $+12.5\%$ for $\hat{c} \approx 1/3$. At $x = 32.5$, the stored increment $\hat{c} \approx 0.1$ has already crossed its absorption threshold ($x_2 \approx 32.00$), whereas $\hat{c} \approx 1/3$ remains in its final active quantization step prior to $x_2 \approx 36.76$.
 
-\begin{table}[htbp]
+\begin{figure}[H]
+ \centering
+ \includegraphics[width=0.95\textwidth]{figs/families/non_dyadic/figs/fraction_behavior/fraction_computed_response_non_dyadic.pdf}
+ \caption{Recovered increment trajectories $f_c(x)$ for non-dyadic fractional constants and reciprocals $c = 1/d$ in \texttt{binary64}. Dashed horizontal lines mark the stored increment $\hat{c} = \operatorname{fl}(c)$.}
+ \label{fig:reciprocals}
+\end{figure}
+
+\begin{table}[H]
  \centering
  \caption{Empirical relative errors $(f_c(x)-\hat{c})/\hat{c}$ at selected \texttt{binary64} inputs for the stored representations of $0.1$ and $1/3$.}
  \label{tab:relerr}
@@ -304,9 +364,9 @@ Figure~\ref{fig:reciprocals} and Table~\ref{tab:relerr} quantify this error prog
 
 Replacing \texttt{binary64} ($p = 53$) with \texttt{binary32} ($p = 24$) reduces the significand width by $\Delta p = 29$ bits, shifting all exponent thresholds downward by $29$ binades. For $g(x) = x^{10}$, every threshold scales by a rigid multiplicative factor of $2^{-29/10} = 2^{-2.9} \approx 0.13397$: for instance, the universal odd-integer onset moves from $x_1 \approx 39.40$ in \texttt{binary64} to $x_1 \approx 5.28$ in \texttt{binary32}.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
  \centering
- \includegraphics[width=0.96\textwidth]{figs/precision_comparison/precision_windows_comparison.pdf}
+ \includegraphics[width=0.95\textwidth]{figs/precision_comparison/precision_windows_comparison.pdf}
  \caption{Cross-precision comparison of active quantization intervals $[x_1(\hat{c}), x_2(\hat{c})]$ between \texttt{binary32} ($p = 24$) and \texttt{binary64} ($p = 53$). Panel~(a) confirms rigid $29$-binade translation with invariant window width $L$ for exact shared increments, whereas Panel~(b) shows the contraction of $L$ caused by $24$-bit significand truncation on non-dyadic literals.}
  \label{fig:precision}
 \end{figure}
